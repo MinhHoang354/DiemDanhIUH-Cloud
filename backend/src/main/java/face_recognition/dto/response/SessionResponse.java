@@ -19,4 +19,8 @@ public class SessionResponse {
     private String        createdByUsername;
     private LocalDateTime createdAt;
     private Integer       totalRecords;
+    private Integer       presentCount;
+    private Integer       totalEnrolled;
+    private Boolean       alreadyCheckedIn;
+    private String        myAttendanceStatus;
 }

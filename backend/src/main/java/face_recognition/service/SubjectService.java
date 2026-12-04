@@ -130,8 +130,12 @@ public class SubjectService {
 
 
     public PagedResponse<SubjectResponse> getAll(String search, Long classId, int page, int size) {
+        return getAll(search, classId, null, page, size);
+    }
+
+    public PagedResponse<SubjectResponse> getAll(String search, Long classId, Boolean trained, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Specification<Subject> spec = SubjectSpecification.filter(search, classId);
+        Specification<Subject> spec = SubjectSpecification.filter(search, classId, trained);
         Page<Subject> result = subjectRepository.findAll(spec, pageable);
         return PagedResponse.of(result, this::toDTO);
     }

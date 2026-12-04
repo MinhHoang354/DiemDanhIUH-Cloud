@@ -1,6 +1,7 @@
 package face_recognition.controller;
 
 import face_recognition.dto.request.ExcuseAttendanceRequest;
+import face_recognition.dto.request.ManualAttendanceRequest;
 import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.request.AttendanceHistoryFilter;
 import face_recognition.dto.response.AttendanceHistoryResponse;
@@ -33,6 +34,17 @@ public class AttendanceController {
         try {
             attendanceService.cancelExcused(request.getSessionId(), request.getSubjectId());
             return ResponseEntity.ok(Map.of("message", "Đã bỏ gán có phép, chuyển về vắng mặt!"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/manual")
+    public ResponseEntity<?> markManual(@RequestBody ManualAttendanceRequest request) {
+        try {
+            attendanceService.markManual(
+                    request.getSessionId(), request.getSubjectId(), request.getStatus(), request.getNote());
+            return ResponseEntity.ok(Map.of("message", "Đã cập nhật trạng thái điểm danh!"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -74,6 +86,8 @@ public class AttendanceController {
             @RequestParam(required = false) Long    classId,
             @RequestParam(required = false) Integer month,
             @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) String  search,
+            @RequestParam(required = false) String  status,
             @RequestParam(defaultValue = "0")  int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
@@ -82,6 +96,8 @@ public class AttendanceController {
             filter.setClassId(classId);
             filter.setMonth(month);
             filter.setYear(year);
+            filter.setSearch(search);
+            filter.setStatus(status);
 
             return ResponseEntity.ok(attendanceService.getHistory(filter, page, size));
         } catch (Exception e) {

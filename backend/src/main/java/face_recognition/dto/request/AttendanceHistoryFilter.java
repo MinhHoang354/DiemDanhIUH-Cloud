@@ -8,4 +8,6 @@ public class AttendanceHistoryFilter {
     private Long classId;
     private Integer month;
     private Integer year;
+    private String search;
+    private String status;
 }

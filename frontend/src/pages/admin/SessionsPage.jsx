@@ -5,7 +5,7 @@ import './SessionsPage.css';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { IconEye, IconEdit, IconTrash, IconPlaySm } from '../../components/ActionIcons';
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 const STATUS_LABELS = {
     PENDING: 'Chờ mở',
@@ -13,15 +13,30 @@ const STATUS_LABELS = {
     CLOSED:  'Đã đóng',
 };
 
+const ROSTER_LABELS = {
+    PRESENT:     { label: 'Có mặt',        bg: '#e8f5e9', color: '#2e7d32' },
+    LATE:        { label: 'Đi trễ',        bg: '#fff3e0', color: '#e65100' },
+    EXCUSED:     { label: 'Có phép',       bg: '#e3f2fd', color: '#1565c0' },
+    ABSENT:      { label: 'Vắng mặt',      bg: '#ffebee', color: '#c62828' },
+    NOT_CHECKED: { label: 'Chưa điểm danh', bg: '#f1f5f9', color: '#475569' },
+};
+
 const validate = (f) => {
     if (!f.name?.trim())   return 'Tên buổi không được để trống!';
+    if (!f.classRoomId)    return 'Vui lòng chọn lớp học cho buổi điểm danh!';
     if (!f.startTime)      return 'Thời gian bắt đầu không được để trống!';
     if (f.endTime && f.endTime <= f.startTime)
         return 'Thời gian kết thúc phải sau thời gian bắt đầu!';
     return null;
 };
 
-const empty = { name:'', location:'', startTime:'', endTime:'', classRoomId:'' };
+const localInputNow = (offsetMinutes = 0) => {
+    const d = new Date(Date.now() + offsetMinutes * 60000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const empty = { name:'', location:'', startTime:'', endTime:'', classRoomId:'', openImmediately: true };
 
 const Btn = ({ variant='default', size='md', onClick, title, children, disabled }) => {
     const vs = {
@@ -116,7 +131,55 @@ export default function SessionsPage() {
     const [viewing,  setViewing]  = useState(null);
     const [trigger,  setTrigger]  = useState(0);
 
+    // Roster modal state (for managing large classes 50-300+ students)
+    const [rosterSession, setRosterSession] = useState(null);
+    const [rosterData,    setRosterData]    = useState(null);
+    const [rosterSearch,  setRosterSearch]  = useState('');
+    const [rosterStatus,  setRosterStatus]  = useState('ALL');
+    const [rosterPage,    setRosterPage]    = useState(0);
+    const [rosterLoading, setRosterLoading] = useState(false);
+    const [rosterTick,    setRosterTick]    = useState(0);
+
     const refresh = () => setTrigger(v => v + 1);
+
+    useEffect(() => {
+        if (!rosterSession) return;
+        let cancelled = false;
+        setRosterLoading(true);
+        const timer = setTimeout(() => {
+            api.get(`/sessions/${rosterSession.id}/roster`, {
+                params: { search: rosterSearch, status: rosterStatus, page: rosterPage, size: 15 }
+            })
+                .then(res => { if (!cancelled) setRosterData(res.data); })
+                .catch(e => { if (!cancelled) toast.error(e.response?.data?.message || 'Không tải được danh sách điểm danh.'); })
+                .finally(() => { if (!cancelled) setRosterLoading(false); });
+        }, 200);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [rosterSession, rosterSearch, rosterStatus, rosterPage, rosterTick]);
+
+    const openRoster = (s) => {
+        setRosterSession(s);
+        setRosterSearch('');
+        setRosterStatus('ALL');
+        setRosterPage(0);
+        setRosterData(null);
+    };
+
+    const markManualStatus = async (subjectId, nextStatus) => {
+        if (!rosterSession) return;
+        try {
+            await api.post('/attendance/manual', {
+                sessionId: rosterSession.id,
+                subjectId,
+                status: nextStatus,
+                note: nextStatus === 'EXCUSED' ? 'Giảng viên duyệt có phép' : null,
+            });
+            setRosterTick(v => v + 1);
+            refresh();
+        } catch (e) {
+            toast.error(e.response?.data?.message || 'Cập nhật thất bại!');
+        }
+    };
 
     useEffect(() => {
         api.get('/classes', { params: { page:0, size:999 } })
@@ -145,17 +208,24 @@ export default function SessionsPage() {
     }, [search, status, classId, page, trigger]);
 
     const openAdd = () => {
-        setForm({ ...empty });
+        setForm({
+            ...empty,
+            startTime: localInputNow(0),
+            endTime: localInputNow(120),
+            classRoomId: classes[0]?.id ? String(classes[0].id) : '',
+            openImmediately: true,
+        });
         setEditId(null); setError(''); setModal(true);
     };
 
     const openEdit = (s) => {
         setForm({
-            name:        s.name        || '',
-            location:    s.location    || '',
-            startTime:   toInputVal(s.startTime),
-            endTime:     toInputVal(s.endTime),
-            classRoomId: s.classRoomId ? String(s.classRoomId) : '',
+            name:            s.name        || '',
+            location:        s.location    || '',
+            startTime:       toInputVal(s.startTime),
+            endTime:         toInputVal(s.endTime),
+            classRoomId:     s.classRoomId ? String(s.classRoomId) : '',
+            openImmediately: s.status === 'OPEN',
         });
         setEditId(s.id); setError(''); setModal(true);
     };
@@ -164,11 +234,12 @@ export default function SessionsPage() {
 
     const submit = async () => {
         const payload = {
-            name:        form.name,
-            location:    form.location,
-            startTime:   toISO(form.startTime),
-            endTime:     toISO(form.endTime)    || null,
-            classRoomId: form.classRoomId ? Number(form.classRoomId) : null,
+            name:            form.name,
+            location:        form.location,
+            startTime:       toISO(form.startTime),
+            endTime:         toISO(form.endTime)    || null,
+            classRoomId:     form.classRoomId ? Number(form.classRoomId) : null,
+            openImmediately: !editId ? Boolean(form.openImmediately) : undefined,
         };
         const err = validate(form);
         if (err) { setError(err); return; }
@@ -302,10 +373,12 @@ const handleClose = async (s) => {
                                     </span>
                                 </td>
                                 <td style={{ textAlign:'center', fontWeight:700, color:'#1565c0' }}>
-                                    {s.totalRecords ?? 0}
+                                    {s.presentCount ?? s.totalRecords ?? 0}
+                                    {s.totalEnrolled > 0 ? ` / ${s.totalEnrolled}` : ''}
                                 </td>
                                 <td>
                                     <div className="se-actions">
+                                        <Btn variant="ghost" size="sm" onClick={() => openRoster(s)} title="Danh sách điểm danh">DS</Btn>
                                         <Btn variant="ghost" size="sm" onClick={() => setViewing(s)} title="Xem"><IconEye /></Btn>
                                         {s.status === 'PENDING' && (
                                             <Btn variant="teal" size="sm" onClick={() => handleOpen(s)} title="Mở"><IconPlaySm /></Btn>
@@ -344,9 +417,9 @@ const handleClose = async (s) => {
                                 value={form.name} onChange={e => set('name', e.target.value)} />
                         </div>
                         <div className="se-form-field">
-                            <label className="se-label">Lớp học</label>
+                            <label className="se-label">Lớp học *</label>
                             <select className="se-input" value={form.classRoomId} onChange={e => set('classRoomId', e.target.value)}>
-                                <option value="">— Chọn lớp (tuỳ chọn) —</option>
+                                <option value="">— Chọn lớp học —</option>
                                 {classes.map(c => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
                             </select>
                         </div>
@@ -365,6 +438,18 @@ const handleClose = async (s) => {
                             <input type="datetime-local" className="se-input"
                                 value={form.endTime} onChange={e => set('endTime', e.target.value)} />
                         </div>
+                        {!editId && (
+                            <div className="se-form-field se-span2">
+                                <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:13.5, fontWeight:600, color:'#0f275c', cursor:'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(form.openImmediately)}
+                                        onChange={e => set('openImmediately', e.target.checked)}
+                                    />
+                                    Mở điểm danh ngay sau khi tạo (sinh viên thấy buổi ngay lập tức)
+                                </label>
+                            </div>
+                        )}
                     </div>
                     <div className="se-modal-footer">
                         <Btn onClick={close}>Hủy</Btn>
@@ -420,6 +505,109 @@ const handleClose = async (s) => {
                         )}
                     </div>
                 </Modal>
+            )}
+
+            {/* Modal danh sách điểm danh chi tiết (hỗ trợ lớp đông 50-300+ SV) */}
+            {rosterSession && (
+                <div className="se-modal-overlay">
+                    <div className="se-modal" style={{ width: 860, maxWidth: '95vw' }}>
+                        <div className="se-modal-header">
+                            <h3>Điểm danh: {rosterSession.name} ({rosterSession.classRoomName || '—'})</h3>
+                            <button className="se-modal-close" onClick={() => setRosterSession(null)}>×</button>
+                        </div>
+                        {rosterData && (
+                            <div style={{ display:'grid', gridTemplateColumns:'repeat(5, 1fr)', gap:8, marginBottom:14 }}>
+                                {[
+                                    ['Sĩ số', rosterData.totalEnrolled, '#0f275c', '#eff6ff'],
+                                    ['Có mặt', (rosterData.presentCount || 0) + (rosterData.lateCount || 0), '#2e7d32', '#e8f5e9'],
+                                    ['Chưa ĐD', rosterData.notCheckedCount, '#475569', '#f1f5f9'],
+                                    ['Có phép', rosterData.excusedCount, '#1565c0', '#e3f2fd'],
+                                    ['Vắng', rosterData.absentCount, '#c62828', '#ffebee'],
+                                ].map(([lbl, val, fg, bg]) => (
+                                    <div key={lbl} style={{ background: bg, color: fg, borderRadius: 10, padding: '8px 10px', textAlign:'center' }}>
+                                        <div style={{ fontSize: 18, fontWeight: 800 }}>{val ?? 0}</div>
+                                        <div style={{ fontSize: 11.5, fontWeight: 600 }}>{lbl}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div style={{ display:'flex', gap:8, marginBottom:12, flexWrap:'wrap' }}>
+                            <input
+                                className="se-input"
+                                style={{ flex: 1, minWidth: 220 }}
+                                placeholder="Tìm nhanh MSSV hoặc họ tên..."
+                                value={rosterSearch}
+                                onChange={e => { setRosterSearch(e.target.value); setRosterPage(0); }}
+                            />
+                            <select
+                                className="se-status-filter"
+                                value={rosterStatus}
+                                onChange={e => { setRosterStatus(e.target.value); setRosterPage(0); }}
+                            >
+                                <option value="ALL">Tất cả trạng thái</option>
+                                <option value="NOT_CHECKED">Chưa điểm danh</option>
+                                <option value="PRESENT">Có mặt</option>
+                                <option value="LATE">Đi trễ</option>
+                                <option value="EXCUSED">Có phép</option>
+                                <option value="ABSENT">Vắng mặt</option>
+                            </select>
+                            <Btn variant="ghost" size="sm" onClick={() => setRosterTick(v => v + 1)}>Làm mới</Btn>
+                        </div>
+                        <div style={{ maxHeight: 380, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                            <table className="se-table" style={{ minWidth: 680 }}>
+                                <thead>
+                                    <tr>
+                                        <th>MSSV</th>
+                                        <th>Họ và tên</th>
+                                        <th>Khuôn mặt</th>
+                                        <th>Trạng thái</th>
+                                        <th>Thao tác nhanh</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rosterLoading && <tr><td colSpan={5} className="se-empty">Đang tải...</td></tr>}
+                                    {!rosterLoading && (rosterData?.content || []).map(item => {
+                                        const st = ROSTER_LABELS[item.attendanceStatus] || ROSTER_LABELS.NOT_CHECKED;
+                                        return (
+                                            <tr key={item.subjectId}>
+                                                <td style={{ fontWeight: 700, color: '#1565c0' }}>{item.studentCode || '—'}</td>
+                                                <td>
+                                                    <div style={{ fontWeight: 600, color: '#0d1b2a' }}>{item.fullName || '—'}</div>
+                                                    {item.checkedAt && <div style={{ fontSize: 11, color: '#64748b' }}>{fmtDT(item.checkedAt)}</div>}
+                                                </td>
+                                                <td style={{ fontSize: 12, color: item.isTrained ? '#2e7d32' : '#b45309', fontWeight: 600 }}>
+                                                    {item.isTrained ? 'Đã có mặt' : 'Chưa có mặt'}
+                                                </td>
+                                                <td>
+                                                    <span style={{ background: st.bg, color: st.color, padding: '3px 9px', borderRadius: 12, fontSize: 12, fontWeight: 700 }}>
+                                                        {st.label}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div style={{ display:'flex', gap:5 }}>
+                                                        {item.attendanceStatus !== 'PRESENT' && (
+                                                            <Btn variant="green" size="sm" onClick={() => markManualStatus(item.subjectId, 'PRESENT')}>Có mặt</Btn>
+                                                        )}
+                                                        {item.attendanceStatus !== 'EXCUSED' && (
+                                                            <Btn variant="ghost" size="sm" onClick={() => markManualStatus(item.subjectId, 'EXCUSED')}>Có phép</Btn>
+                                                        )}
+                                                        {item.attendanceStatus !== 'ABSENT' && (
+                                                            <Btn variant="red" size="sm" onClick={() => markManualStatus(item.subjectId, 'ABSENT')}>Vắng</Btn>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {!rosterLoading && (rosterData?.content || []).length === 0 && (
+                                        <tr><td colSpan={5} className="se-empty">Không có sinh viên phù hợp.</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <Pager current={rosterPage} total={rosterData?.totalPages || 0} onChange={setRosterPage} />
+                    </div>
+                </div>
             )}
         </div>
     );

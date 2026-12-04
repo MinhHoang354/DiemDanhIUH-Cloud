@@ -31,6 +31,24 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
             countQuery = "select count(e) from ClassEnrollment e join e.subject s where e.classRoom.id = :classId and e.status = :status")
     Page<ClassEnrollment> findActiveMembersByClassId(@Param("classId") Long classId, @Param("status") EnrollmentStatus status, Pageable pageable);
 
+    @Query(value = "select e from ClassEnrollment e join fetch e.subject s left join fetch s.linkedUser u " +
+            "where e.classRoom.id = :classId and e.status = :status and " +
+            "(:q = '' or lower(s.fullName) like lower(concat('%', :q, '%')) " +
+            "or lower(s.studentCode) like lower(concat('%', :q, '%')) " +
+            "or (u is not null and lower(u.username) like lower(concat('%', :q, '%'))))",
+            countQuery = "select count(e) from ClassEnrollment e join e.subject s left join s.linkedUser u " +
+            "where e.classRoom.id = :classId and e.status = :status and " +
+            "(:q = '' or lower(s.fullName) like lower(concat('%', :q, '%')) " +
+            "or lower(s.studentCode) like lower(concat('%', :q, '%')) " +
+            "or (u is not null and lower(u.username) like lower(concat('%', :q, '%'))))")
+    Page<ClassEnrollment> searchActiveMembersByClassId(@Param("classId") Long classId,
+                                                       @Param("status") EnrollmentStatus status,
+                                                       @Param("q") String q,
+                                                       Pageable pageable);
+
+    @Query("select e from ClassEnrollment e join fetch e.subject s left join fetch s.linkedUser where e.classRoom.id = :classId and e.status = :status")
+    List<ClassEnrollment> findAllActiveMembersWithSubject(@Param("classId") Long classId, @Param("status") EnrollmentStatus status);
+
     @Query("select e.subject.id from ClassEnrollment e where e.classRoom.id = :classId and e.status = :status")
     List<Long> findActiveSubjectIdsByClassId(@Param("classId") Long classId, @Param("status") EnrollmentStatus status);
 

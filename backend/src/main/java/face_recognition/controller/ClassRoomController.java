@@ -1,6 +1,7 @@
 package face_recognition.controller;
 
 
+import face_recognition.dto.request.BulkAddStudentsRequest;
 import face_recognition.dto.request.ClassRoomRequest;
 import face_recognition.dto.response.ClassMemberCandidateResponse;
 import face_recognition.dto.response.ClassMemberResponse;
@@ -62,9 +63,10 @@ public class ClassRoomController {
     @GetMapping("/{classId}/students")
     public ResponseEntity<PagedResponse<ClassMemberResponse>> getStudents(
             @PathVariable Long classId,
+            @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(classEnrollmentService.getAdminMembers(classId, page, size));
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(classEnrollmentService.getAdminMembers(classId, q, page, size));
     }
 
     @GetMapping("/{classId}/students/search")
@@ -74,6 +76,16 @@ public class ClassRoomController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(classEnrollmentService.searchAdminCandidates(classId, q, page, size));
+    }
+
+    @PostMapping("/{classId}/students/bulk")
+    public ResponseEntity<?> addStudentsBulk(@PathVariable Long classId, @RequestBody BulkAddStudentsRequest body) {
+        try {
+            return ResponseEntity.ok(classEnrollmentService.adminAddStudentsBulk(
+                    classId, body != null ? body.getSubjectIds() : null));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     @PostMapping("/{classId}/students/{subjectId}")

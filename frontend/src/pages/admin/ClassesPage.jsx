@@ -73,6 +73,7 @@ export default function ClassesPage() {
     const [viewing, setViewing] = useState(null);
     const [memberClass, setMemberClass] = useState(null);
     const [members, setMembers] = useState([]);
+    const [memberQ, setMemberQ] = useState('');
     const [memberPage, setMemberPage] = useState(0);
     const [memberPages, setMemberPages] = useState(0);
     const [memberLoading, setMemberLoading] = useState(false);
@@ -81,6 +82,7 @@ export default function ClassesPage() {
     const [candidateOpen, setCandidateOpen] = useState(false);
     const [candidateQ, setCandidateQ] = useState('');
     const [candidates, setCandidates] = useState([]);
+    const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
     const [candidatePage, setCandidatePage] = useState(0);
     const [candidatePages, setCandidatePages] = useState(0);
     const [candidateLoading, setCandidateLoading] = useState(false);
@@ -116,21 +118,23 @@ export default function ClassesPage() {
         let cancelled = false;
         setMemberLoading(true);
         setMemberError('');
-        api.get(`/classes/${memberClass.id}/students`, { params:{ page: memberPage, size: 8 } })
-            .then(res => {
-                if (cancelled) return;
-                setMembers(res.data.content ?? []);
-                setMemberPages(res.data.totalPages ?? 0);
-            })
-            .catch(e => {
-                if (cancelled) return;
-                setMembers([]);
-                setMemberPages(0);
-                setMemberError(e.response?.data?.message || 'Không thể tải danh sách sinh viên.');
-            })
-            .finally(() => { if (!cancelled) setMemberLoading(false); });
-        return () => { cancelled = true; };
-    }, [memberClass, memberPage, memberTrigger]);
+        const timer = setTimeout(() => {
+            api.get(`/classes/${memberClass.id}/students`, { params:{ q: memberQ, page: memberPage, size: 12 } })
+                .then(res => {
+                    if (cancelled) return;
+                    setMembers(res.data.content ?? []);
+                    setMemberPages(res.data.totalPages ?? 0);
+                })
+                .catch(e => {
+                    if (cancelled) return;
+                    setMembers([]);
+                    setMemberPages(0);
+                    setMemberError(e.response?.data?.message || 'Không thể tải danh sách sinh viên.');
+                })
+                .finally(() => { if (!cancelled) setMemberLoading(false); });
+        }, 200);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [memberClass, memberQ, memberPage, memberTrigger]);
 
     useEffect(() => {
         if (!candidateOpen || !memberClass) return;
@@ -423,28 +427,35 @@ const remove = async (c) => {
                             <div><span>Sĩ số</span><strong>{memberClass.totalSubjects ?? 0} / {memberClass.maxStudents ?? '—'}</strong></div>
                         </div>
                         <div className="cp-member-toolbar">
-                            <div>
-                                <h4>Sinh viên đang tham gia</h4>
-                                <p>Danh sách enrollment ACTIVE của lớp.</p>
+                            <div style={{ flex: 1 }}>
+                                <input
+                                    className="cp-input"
+                                    placeholder="Tìm nhanh MSSV / họ tên trong lớp..."
+                                    value={memberQ}
+                                    onChange={e => { setMemberQ(e.target.value); setMemberPage(0); }}
+                                />
                             </div>
-                            <Btn variant="green" onClick={openAddStudent}>+ Thêm sinh viên</Btn>
+                            <Btn variant="green" onClick={() => { setSelectedCandidateIds([]); openAddStudent(); }}>+ Thêm sinh viên</Btn>
                         </div>
                         <div className="cp-member-table-wrap">
                             {memberError && <div className="cp-error">{memberError}</div>}
                             <table className="cp-member-table">
-                                <thead><tr><th>MSSV</th><th>Họ và tên</th><th>Username</th><th>Ngày tham gia</th><th>Thao tác</th></tr></thead>
+                                <thead><tr><th>MSSV</th><th>Họ và tên</th><th>Khuôn mặt</th><th>Ngày tham gia</th><th>Thao tác</th></tr></thead>
                                 <tbody>
                                     {memberLoading && <tr><td colSpan={5} className="cp-empty">Đang tải...</td></tr>}
                                     {!memberLoading && members.map(m => (
                                         <tr key={m.subjectId}>
                                             <td>{m.studentCode || '—'}</td>
-                                            <td title={m.fullName || ''}>{m.fullName || '—'}</td>
-                                            <td title={m.username || ''}>{m.username || '—'}</td>
+                                            <td title={m.fullName || ''}>
+                                                <div>{m.fullName || '—'}</div>
+                                                {m.username && <div style={{ fontSize: 11, color: '#64748b' }}>@{m.username}</div>}
+                                            </td>
+                                            <td><Badge type={m.isTrained ? 'green' : 'orange'}>{m.isTrained ? 'Đã có mặt' : 'Chưa có mặt'}</Badge></td>
                                             <td>{fmtDT(m.joinedAt)}</td>
-                                            <td><Btn variant="red" size="sm" onClick={() => kickStudent(m)}>Kick</Btn></td>
+                                            <td><Btn variant="red" size="sm" onClick={() => kickStudent(m)}>Xóa khỏi lớp</Btn></td>
                                         </tr>
                                     ))}
-                                    {!memberLoading && members.length === 0 && <tr><td colSpan={5} className="cp-empty">Lớp chưa có sinh viên</td></tr>}
+                                    {!memberLoading && members.length === 0 && <tr><td colSpan={5} className="cp-empty">Lớp chưa có sinh viên phù hợp</td></tr>}
                                 </tbody>
                             </table>
                         </div>
@@ -454,28 +465,60 @@ const remove = async (c) => {
             )}
 
             {candidateOpen && memberClass && (
-                <Modal title="Thêm sinh viên" onClose={() => setCandidateOpen(false)}>
+                <Modal title="Thêm sinh viên vào lớp" onClose={() => setCandidateOpen(false)}>
                     <div className="cp-member-modal">
-                        <div className="cp-candidate-search">
-                            <input className="cp-input" value={candidateQ}
+                        <div className="cp-candidate-search" style={{ display:'flex', gap:8, alignItems:'center' }}>
+                            <input className="cp-input" style={{ flex: 1 }} value={candidateQ}
                                 onChange={e => { setCandidateQ(e.target.value); setCandidatePage(0); }}
                                 placeholder="Tìm theo MSSV, họ tên hoặc username..." />
+                            {selectedCandidateIds.length > 0 && (
+                                <Btn variant="blue" onClick={async () => {
+                                    try {
+                                        const res = await api.post(`/classes/${memberClass.id}/students/bulk`, { subjectIds: selectedCandidateIds });
+                                        toast.success(res.data?.message || 'Đã thêm sinh viên!');
+                                        setSelectedCandidateIds([]);
+                                        setMemberTrigger(v => v + 1);
+                                        refresh();
+                                        setCandidateOpen(false);
+                                    } catch (e) {
+                                        toast.error(e.response?.data?.message || 'Thêm thất bại!');
+                                    }
+                                }}>
+                                    Thêm ({selectedCandidateIds.length})
+                                </Btn>
+                            )}
                         </div>
                         {candidateError && <div className="cp-error">{candidateError}</div>}
                         <div className="cp-member-table-wrap">
                             <table className="cp-member-table cp-candidate-table">
-                                <thead><tr><th>MSSV</th><th>Họ và tên</th><th>Username</th><th>Thao tác</th></tr></thead>
+                                <thead><tr><th style={{ width: 32 }}></th><th>MSSV</th><th>Họ và tên</th><th>Username</th><th>Thao tác</th></tr></thead>
                                 <tbody>
-                                    {candidateLoading && <tr><td colSpan={4} className="cp-empty">Đang tìm...</td></tr>}
-                                    {!candidateLoading && candidates.map(c => (
-                                        <tr key={c.subjectId}>
-                                            <td>{c.studentCode || '—'}</td>
-                                            <td title={c.fullName || ''}>{c.fullName || '—'}</td>
-                                            <td title={c.username || ''}>{c.username || '—'}</td>
-                                            <td>{c.activeInClass ? <Badge type="green">Đã tham gia</Badge> : <Btn variant="green" size="sm" onClick={() => addStudent(c)}>Thêm</Btn>}</td>
-                                        </tr>
-                                    ))}
-                                    {!candidateLoading && candidates.length === 0 && <tr><td colSpan={4} className="cp-empty">Không tìm thấy sinh viên phù hợp.</td></tr>}
+                                    {candidateLoading && <tr><td colSpan={5} className="cp-empty">Đang tìm...</td></tr>}
+                                    {!candidateLoading && candidates.map(c => {
+                                        const checked = selectedCandidateIds.includes(c.subjectId);
+                                        return (
+                                            <tr key={c.subjectId}>
+                                                <td>
+                                                    {!c.activeInClass && (
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() => setSelectedCandidateIds(prev =>
+                                                                prev.includes(c.subjectId)
+                                                                    ? prev.filter(id => id !== c.subjectId)
+                                                                    : [...prev, c.subjectId]
+                                                            )}
+                                                        />
+                                                    )}
+                                                </td>
+                                                <td>{c.studentCode || '—'}</td>
+                                                <td title={c.fullName || ''}>{c.fullName || '—'}</td>
+                                                <td title={c.username || ''}>{c.username || '—'}</td>
+                                                <td>{c.activeInClass ? <Badge type="green">Đã tham gia</Badge> : <Btn variant="green" size="sm" onClick={() => addStudent(c)}>Thêm</Btn>}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {!candidateLoading && candidates.length === 0 && <tr><td colSpan={5} className="cp-empty">Không tìm thấy sinh viên phù hợp.</td></tr>}
                                 </tbody>
                             </table>
                         </div>

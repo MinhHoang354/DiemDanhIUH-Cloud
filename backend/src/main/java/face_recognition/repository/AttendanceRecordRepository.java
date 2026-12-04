@@ -22,6 +22,13 @@ public interface AttendanceRecordRepository extends
 
     @Query("SELECT COUNT(r) FROM AttendanceRecord r WHERE r.session.id = :sessionId")
     Integer countRecordsBySessionId(@Param("sessionId") Long sessionId);
+
+    @Query("SELECT COUNT(r) FROM AttendanceRecord r WHERE r.session.id = :sessionId AND r.status IN ('PRESENT', 'LATE')")
+    Integer countPresentOrLateBySessionId(@Param("sessionId") Long sessionId);
+
+    @Query("SELECT r FROM AttendanceRecord r JOIN FETCH r.subject s LEFT JOIN FETCH s.linkedUser WHERE r.session.id = :sessionId")
+    List<AttendanceRecord> findBySessionIdWithSubject(@Param("sessionId") Long sessionId);
+
     Optional<AttendanceRecord> findBySessionIdAndSubjectId(Long sessionId, Long subjectId);
     long deleteBySession_Id(Long sessionId);
 

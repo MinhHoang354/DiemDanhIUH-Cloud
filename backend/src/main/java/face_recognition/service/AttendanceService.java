@@ -56,7 +56,8 @@ public class AttendanceService {
         validateFilter(filter);
 
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
-                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear()
+                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
+                filter.getSearch(), filter.getStatus()
         );
 
         List<AttendanceRecord> records = recordRepository.findAll(spec);
@@ -128,6 +129,40 @@ public class AttendanceService {
         recordRepository.save(record);
     }
 
+    public void markManual(Long sessionId, Long subjectId, String rawStatus, String note) {
+        AttendanceSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên!"));
+
+        AttendanceRecord.AttendanceStatus targetStatus;
+        try {
+            targetStatus = AttendanceRecord.AttendanceStatus.valueOf(
+                    rawStatus == null ? "PRESENT" : rawStatus.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Trạng thái điểm danh không hợp lệ!");
+        }
+
+        AttendanceRecord record = recordRepository.findBySessionIdAndSubjectId(sessionId, subjectId)
+                .orElseGet(() -> AttendanceRecord.builder()
+                        .session(session)
+                        .subject(subject)
+                        .build());
+
+        record.setStatus(targetStatus);
+        record.setMethod("MANUAL");
+        record.setNote(note != null && !note.isBlank() ? note.trim() : null);
+        if (targetStatus == AttendanceRecord.AttendanceStatus.PRESENT
+                || targetStatus == AttendanceRecord.AttendanceStatus.LATE) {
+            if (record.getCheckedAt() == null) {
+                record.setCheckedAt(LocalDateTime.now());
+            }
+        } else if (targetStatus == AttendanceRecord.AttendanceStatus.ABSENT) {
+            record.setCheckedAt(null);
+        }
+        recordRepository.save(record);
+    }
+
     public void markPresent(Long sessionId, Long subjectId, Double confidence) {
         AttendanceSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
@@ -140,7 +175,19 @@ public class AttendanceService {
 
         Optional<AttendanceRecord> existing =
                 recordRepository.findBySessionIdAndSubjectId(sessionId, subjectId);
-        if (existing.isPresent()) return;
+        if (existing.isPresent()) {
+            AttendanceRecord rec = existing.get();
+            if (rec.getStatus() == AttendanceRecord.AttendanceStatus.PRESENT
+                    || rec.getStatus() == AttendanceRecord.AttendanceStatus.LATE) {
+                return;
+            }
+            rec.setStatus(AttendanceRecord.AttendanceStatus.PRESENT);
+            rec.setCheckedAt(LocalDateTime.now());
+            rec.setConfidence(confidence);
+            rec.setMethod("FACE");
+            recordRepository.save(rec);
+            return;
+        }
 
         recordRepository.save(AttendanceRecord.builder()
                 .session(session)
@@ -162,7 +209,8 @@ public class AttendanceService {
         validateFilter(filter);
 
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
-                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear()
+                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
+                filter.getSearch(), filter.getStatus()
         );
 
         PageRequest pageable = PageRequest.of(page, size,
@@ -176,7 +224,8 @@ public class AttendanceService {
         validateFilter(filter);
 
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
-                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear()
+                filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
+                filter.getSearch(), filter.getStatus()
         );
 
         List<AttendanceRecord> records = recordRepository.findAll(spec,

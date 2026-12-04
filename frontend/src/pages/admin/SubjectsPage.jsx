@@ -7,7 +7,7 @@ import FaceDataSection from './FaceDataSection';
 import { IconEye, IconEdit, IconTrash } from '../../components/ActionIcons';
 import { getApiOrigin } from '../../utils/serverConfig';
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 12;
 
 const validate = (f) => {
     if (!f.fullName?.trim())    return 'Họ tên không được để trống!';
@@ -85,6 +85,7 @@ export default function SubjectsPage() {
     const [page,    setPage]    = useState(0);
     const [search,  setSearch]  = useState('');
     const [classId, setClassId] = useState('');
+    const [trainedFilter, setTrainedFilter] = useState('');
     const [classes, setClasses] = useState([]);
     const [loading, setLoading] = useState(false);
     const [modal,   setModal]   = useState(false);
@@ -109,13 +110,14 @@ export default function SubjectsPage() {
     }, []);
 
     // Reset page khi filter thay đổi
-    useEffect(() => { setPage(0); }, [search, classId]);
+    useEffect(() => { setPage(0); }, [search, classId, trainedFilter]);
 
     // Fetch data — dùng useCallback để có thể gọi lại sau CRUD
     const loadData = useCallback((p = 0) => {
         let cancelled = false;
         setLoading(true);
-        api.get('/subjects', { params:{ search, classId: classId||undefined, page: p, size: PAGE_SIZE } })
+        const trainedParam = trainedFilter === '' ? undefined : trainedFilter === 'true';
+        api.get('/subjects', { params:{ search, classId: classId||undefined, trained: trainedParam, page: p, size: PAGE_SIZE } })
             .then(res => {
                 if (cancelled) return;
                 setItems(res.data.content       ?? []);
@@ -125,9 +127,9 @@ export default function SubjectsPage() {
             .catch(() => { if (!cancelled) setItems([]); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, [search, classId]);
+    }, [search, classId, trainedFilter]);
 
-    useEffect(() => { loadData(page); }, [search, classId, page, loadData]);
+    useEffect(() => { loadData(page); }, [search, classId, trainedFilter, page, loadData]);
 
     const refresh = () => loadData(page);
 
@@ -295,6 +297,12 @@ export default function SubjectsPage() {
                         value={classId} onChange={e => setClassId(e.target.value)}>
                         <option value="">Tất cả lớp</option>
                         {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <select className="ap-input ap-toolbar__filter"
+                        value={trainedFilter} onChange={e => setTrainedFilter(e.target.value)}>
+                        <option value="">Tất cả khuôn mặt</option>
+                        <option value="true">Đã có khuôn mặt</option>
+                        <option value="false">Chưa có khuôn mặt</option>
                     </select>
                     <button className="ap-btn ap-btn--green" onClick={openAdd}>+ Thêm sinh viên</button>
                 </div>

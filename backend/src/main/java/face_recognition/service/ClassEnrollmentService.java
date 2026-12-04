@@ -75,12 +75,21 @@ public class ClassEnrollmentService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<ClassMemberResponse> getAdminMembers(Long classId, int page, int size) {
+    public PagedResponse<ClassMemberResponse> getAdminMembers(Long classId, String q, int page, int size) {
         ClassRoom room = classRoomRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
-        Page<ClassEnrollment> members = enrollmentRepository.findActiveMembersByClassId(
-                room.getId(), EnrollmentStatus.ACTIVE, PageRequest.of(page, size, Sort.by("joinedAt").descending()));
+        String search = q == null ? "" : q.trim();
+        Page<ClassEnrollment> members = search.isEmpty()
+                ? enrollmentRepository.findActiveMembersByClassId(
+                        room.getId(), EnrollmentStatus.ACTIVE, PageRequest.of(page, size, Sort.by("joinedAt").descending()))
+                : enrollmentRepository.searchActiveMembersByClassId(
+                        room.getId(), EnrollmentStatus.ACTIVE, search, PageRequest.of(page, size, Sort.by("joinedAt").descending()));
         return PagedResponse.of(members, this::toClassMember);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<ClassMemberResponse> getAdminMembers(Long classId, int page, int size) {
+        return getAdminMembers(classId, "", page, size);
     }
 
     @Transactional(readOnly = true)
@@ -106,8 +115,8 @@ public class ClassEnrollmentService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên."));
-        if (subject.getLinkedUser() == null || subject.getLinkedUser().getRole() != User.Role.USER)
-            throw new RuntimeException("Sinh viên chưa có tài khoản hợp lệ.");
+        if (subject.getLinkedUser() != null && subject.getLinkedUser().getRole() != User.Role.USER)
+            throw new RuntimeException("Tài khoản này không phải tài khoản sinh viên.");
         if (enrollmentRepository.existsBySubject_IdAndClassRoom_IdAndStatus(subjectId, classId, EnrollmentStatus.ACTIVE))
             throw new RuntimeException("Sinh viên đã tham gia lớp này.");
         long current = enrollmentRepository.countByClassRoom_IdAndStatus(classId, EnrollmentStatus.ACTIVE);
@@ -120,6 +129,50 @@ public class ClassEnrollmentService {
                 .joinedAt(LocalDateTime.now())
                 .build());
         return toClassMember(enrollment);
+    }
+
+    @Transactional
+    public Map<String, Object> adminAddStudentsBulk(Long classId, List<Long> subjectIds) {
+        if (subjectIds == null || subjectIds.isEmpty()) {
+            throw new RuntimeException("Vui lòng chọn ít nhất một sinh viên.");
+        }
+        ClassRoom room = classRoomRepository.findByIdForUpdate(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        long current = enrollmentRepository.countByClassRoom_IdAndStatus(classId, EnrollmentStatus.ACTIVE);
+        int maxStudents = room.getMaxStudents() != null ? room.getMaxStudents() : Integer.MAX_VALUE;
+        int added = 0;
+        int skipped = 0;
+        List<Long> uniqueIds = subjectIds.stream().filter(Objects::nonNull).distinct().toList();
+        for (Long subjectId : uniqueIds) {
+            if (current >= maxStudents) {
+                skipped++;
+                continue;
+            }
+            Subject subject = subjectRepository.findById(subjectId).orElse(null);
+            if (subject == null || (subject.getLinkedUser() != null && subject.getLinkedUser().getRole() != User.Role.USER)) {
+                skipped++;
+                continue;
+            }
+            if (enrollmentRepository.existsBySubject_IdAndClassRoom_IdAndStatus(subjectId, classId, EnrollmentStatus.ACTIVE)) {
+                skipped++;
+                continue;
+            }
+            enrollmentRepository.save(ClassEnrollment.builder()
+                    .subject(subject)
+                    .classRoom(room)
+                    .status(EnrollmentStatus.ACTIVE)
+                    .joinedAt(LocalDateTime.now())
+                    .build());
+            added++;
+            current++;
+        }
+        return Map.of(
+                "added", added,
+                "skipped", skipped,
+                "message", added > 0
+                        ? "Đã thêm " + added + " sinh viên vào lớp." + (skipped > 0 ? " (Bỏ qua " + skipped + " SV đã có/vượt sĩ số)" : "")
+                        : "Không có sinh viên mới nào được thêm."
+        );
     }
 
     @Transactional
@@ -163,6 +216,7 @@ public class ClassEnrollmentService {
                 .studentCode(s.getStudentCode())
                 .fullName(s.getFullName())
                 .username(s.getLinkedUser() != null ? s.getLinkedUser().getUsername() : null)
+                .isTrained(Boolean.TRUE.equals(s.getIsTrained()))
                 .joinedAt(e.getJoinedAt())
                 .build();
     }

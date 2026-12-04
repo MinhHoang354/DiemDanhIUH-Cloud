@@ -3,12 +3,22 @@ package face_recognition.specification;
 import face_recognition.model.AttendanceRecord;
 import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 
 @UtilityClass
 public class AttendanceRecordSpecification {
 
     public Specification<AttendanceRecord> filter(
             Long subjectId, Long classId, Integer month, Integer year) {
+        return filter(subjectId, classId, month, year, null, null);
+    }
+
+    public Specification<AttendanceRecord> filter(
+            Long subjectId, Long classId, Integer month, Integer year,
+            String search, String status) {
 
         return (root, query, cb) -> {
             var pred = cb.conjunction();
@@ -25,18 +35,40 @@ public class AttendanceRecordSpecification {
                 );
             }
 
-            // Lọc theo thời gian của buổi học (session.startTime), KHÔNG dùng checkedAt
-            // vì record ABSENT (SYSTEM tạo) có checkedAt = NULL -> sẽ bị loại nếu lọc theo checkedAt
-            if (month != null) {
+            if (month != null && month >= 1 && month <= 12) {
+                int targetYear = (year != null && year > 2000) ? year : LocalDateTime.now().getYear();
+                YearMonth ym = YearMonth.of(targetYear, month);
+                LocalDateTime from = ym.atDay(1).atStartOfDay();
+                LocalDateTime to = ym.plusMonths(1).atDay(1).atStartOfDay();
                 pred = cb.and(pred,
-                        cb.equal(cb.function("MONTH", Integer.class, root.get("session").get("startTime")), month)
+                        cb.greaterThanOrEqualTo(root.get("session").get("startTime"), from),
+                        cb.lessThan(root.get("session").get("startTime"), to)
+                );
+            } else if (year != null && year > 2000) {
+                LocalDateTime from = LocalDateTime.of(year, 1, 1, 0, 0);
+                LocalDateTime to = LocalDateTime.of(year + 1, 1, 1, 0, 0);
+                pred = cb.and(pred,
+                        cb.greaterThanOrEqualTo(root.get("session").get("startTime"), from),
+                        cb.lessThan(root.get("session").get("startTime"), to)
                 );
             }
 
-            if (year != null) {
-                pred = cb.and(pred,
-                        cb.equal(cb.function("YEAR", Integer.class, root.get("session").get("startTime")), year)
-                );
+            if (StringUtils.hasText(status)) {
+                try {
+                    AttendanceRecord.AttendanceStatus st =
+                            AttendanceRecord.AttendanceStatus.valueOf(status.trim().toUpperCase());
+                    pred = cb.and(pred, cb.equal(root.get("status"), st));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+
+            if (StringUtils.hasText(search)) {
+                String like = "%" + search.trim().toLowerCase() + "%";
+                pred = cb.and(pred, cb.or(
+                        cb.like(cb.lower(root.get("subject").get("fullName")), like),
+                        cb.like(cb.lower(root.get("subject").get("studentCode")), like),
+                        cb.like(cb.lower(root.get("session").get("name")), like)
+                ));
             }
 
             return pred;

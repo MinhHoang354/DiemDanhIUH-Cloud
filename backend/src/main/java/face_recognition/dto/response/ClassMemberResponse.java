@@ -16,5 +16,6 @@ public class ClassMemberResponse {
     private String studentCode;
     private String fullName;
     private String username;
+    private Boolean isTrained;
     private LocalDateTime joinedAt;
 }

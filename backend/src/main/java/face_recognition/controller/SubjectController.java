@@ -94,11 +94,12 @@ public class SubjectController {
 
     @GetMapping
     public ResponseEntity<PagedResponse<SubjectResponse>> getAll(
-            @RequestParam(defaultValue = "")  String search,
-            @RequestParam(required = false)   Long   classId,
-            @RequestParam(defaultValue = "0") int    page,
-            @RequestParam(defaultValue = "6") int    size) {
-        return ResponseEntity.ok(subjectService.getAll(search, classId, page, size));
+            @RequestParam(defaultValue = "")  String  search,
+            @RequestParam(required = false)   Long    classId,
+            @RequestParam(required = false)   Boolean trained,
+            @RequestParam(defaultValue = "0") int     page,
+            @RequestParam(defaultValue = "10") int    size) {
+        return ResponseEntity.ok(subjectService.getAll(search, classId, trained, page, size));
     }
 
     @GetMapping("/{id}")

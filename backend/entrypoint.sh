@@ -33,5 +33,6 @@ exec java \
   -Xmx260m \
   -XX:MaxMetaspaceSize=120m \
   -XX:+UseSerialGC \
+  -Duser.timezone=Asia/Ho_Chi_Minh \
   -Djava.security.egd=file:/dev/./urandom \
   -jar /app/app.jar

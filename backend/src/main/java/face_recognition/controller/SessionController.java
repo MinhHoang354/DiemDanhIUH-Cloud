@@ -73,6 +73,17 @@ public class SessionController {
         return ResponseEntity.ok(sessionService.getAll(search, status, classId, page, size));
     }
 
+    @GetMapping("/{id}/roster")
+    public ResponseEntity<?> getRoster(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "") String search,
+            @RequestParam(defaultValue = "ALL") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "30") int size) {
+        try { return ResponseEntity.ok(sessionService.getSessionRoster(id, search, status, page, size)); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Long id) {
         try { return ResponseEntity.ok(sessionService.getById(id)); }

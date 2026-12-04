@@ -10,4 +10,5 @@ public class SessionRequest {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Long          classRoomId;
+    private Boolean       openImmediately;
 }
