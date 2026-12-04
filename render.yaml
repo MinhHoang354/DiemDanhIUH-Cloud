@@ -1,0 +1,56 @@
+databases:
+  - name: diemdanh-db
+    plan: free
+    region: singapore
+    databaseName: face_recognition_db
+    user: diemdanh
+
+services:
+  - type: web
+    name: diemdanh-face
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: face-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: FACE_SERVICE_INTERNAL_KEY
+        value: "iuh-cloud-internal-key-2026"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: diemdanh-db
+          property: connectionString
+
+  - type: web
+    name: diemdanh-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: JPA_SHOW_SQL
+        value: "false"
+      - key: DB_POOL_MAX
+        value: "4"
+      - key: FACE_SERVICE_INTERNAL_KEY
+        value: "iuh-cloud-internal-key-2026"
+      - key: FACE_SERVICE_TIMEOUT_SECONDS
+        value: "60"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: diemdanh-db
+          property: connectionString
+      - key: FACE_SERVICE_HOST
+        fromService:
+          type: web
+          name: diemdanh-face
+          property: host
