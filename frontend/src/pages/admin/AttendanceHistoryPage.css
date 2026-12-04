@@ -1,0 +1,165 @@
+.ah-page { display: flex; flex-direction: column; gap: 20px; font-family: 'Be Vietnam Pro', sans-serif; margin-left: 50px }
+
+.ah-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.ah-title  { font-size: 22px; font-weight: 700; color: #0d1b2a; margin: 0 0 4px; letter-spacing: -0.4px; }
+.ah-sub    { font-size: 13px; color: #8a9bb0; margin: 0; }
+
+.ah-mode-tabs {
+    display: flex;
+    gap: 8px;
+    background: #fff;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid #e8edf3;
+    box-shadow: 0 1px 4px rgba(21,101,192,0.06);
+    width: fit-content;
+}
+
+.ah-mode-tab {
+    padding: 9px 20px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: #8a9bb0;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+}
+
+.ah-mode-tab:hover:not(.active) {
+    background: #f0f7ff;
+    color: #1565c0;
+}
+
+.ah-mode-tab.active {
+    background: linear-gradient(135deg, #1565c0, #1976d2);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(21,101,192,0.25);
+}
+
+.ah-filters {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: #fff; padding: 14px 18px;
+    border-radius: 12px; border: 1px solid #e8edf3;
+    box-shadow: 0 1px 4px rgba(21,101,192,0.06);
+}
+
+.ah-filter-label { font-size: 12px; font-weight: 700; color: #8a9bb0; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; flex-shrink: 0; }
+
+.ah-subject-select { padding: 8px 12px; border-radius: 8px; border: 1.5px solid #dde3ed; font-family: 'Be Vietnam Pro', sans-serif; font-size: 14px; color: #0d1b2a; background: #f8fafc; outline: none; cursor: pointer; min-width: 240px; flex: 1; max-width: 360px; transition: border-color 0.2s; }
+.ah-subject-select:focus { border-color: #1976d2; background: #fff; }
+
+.ah-select { padding: 8px 12px; border-radius: 8px; border: 1.5px solid #dde3ed; font-family: 'Be Vietnam Pro', sans-serif; font-size: 14px; color: #0d1b2a; background: #f8fafc; outline: none; cursor: pointer; transition: border-color 0.2s; }
+.ah-select:focus { border-color: #1976d2; background: #fff; }
+
+.ah-divider { width: 1px; height: 24px; background: #e8edf3; flex-shrink: 0; }
+
+.ah-reset-btn { padding: 7px 12px; border: 1px solid #dde3ed; border-radius: 7px; background: #fff; font-size: 13px; cursor: pointer; color: #8a9bb0; font-family: 'Be Vietnam Pro', sans-serif; transition: all 0.15s; }
+.ah-reset-btn:hover { background: #f5f5f5; color: #333; }
+
+.ah-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 700px) { .ah-stats { grid-template-columns: 1fr; } }
+
+.ah-stat { background: #fff; border-radius: 12px; padding: 16px 18px; border: 1px solid #e8edf3; border-top: 3px solid var(--c); box-shadow: 0 1px 4px rgba(21,101,192,0.06); transition: transform 0.2s, box-shadow 0.2s; }
+.ah-stat:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(21,101,192,0.1); }
+.ah-stat__value { font-size: 28px; font-weight: 800; color: var(--c); line-height: 1; letter-spacing: -1px; margin-bottom: 4px; }
+.ah-stat__label { font-size: 13px; font-weight: 600; color: #4a5568; }
+.ah-stat__note  { font-size: 11px; color: #b0bec5; margin-top: 2px; }
+
+.ah-table-wrap { background: #fff; border-radius: 12px; box-shadow: 0 1px 8px rgba(21,101,192,0.08); border: 1px solid #e8edf3; overflow: hidden; }
+
+.ah-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ah-table thead tr { background: linear-gradient(135deg, #1565c0, #1976d2); }
+.ah-table th { padding: 13px 16px; text-align: left; font-weight: 600; font-size: 12px; color: rgba(255,255,255,0.9); white-space: nowrap; letter-spacing: 0.3px; }
+.ah-table td { padding: 13px 16px; border-bottom: 1px solid #f0f4f8; vertical-align: middle; }
+.ah-table tbody tr:nth-child(even) { background: #fafbfd; }
+.ah-table tbody tr:hover { background: #f0f7ff; transition: background 0.15s; }
+.ah-table tbody tr:last-child td { border-bottom: none; }
+
+.ah-empty { text-align: center; padding: 48px; color: #b0bec5; font-size: 14px; }
+
+.ah-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ah-badge.present { background: #e8f5e9; color: #2e7d32; }
+.ah-badge.absent  { background: #ffebee; color: #c62828; }
+.ah-badge.late    { background: #fff8e1; color: #e65100; }
+.ah-badge.excused { background: #e3f2fd; color: #1565c0; }
+
+.ah-pager { display: flex; justify-content: center; gap: 4px; padding: 8px 0; }
+.ah-pager__btn { min-width: 32px; height: 32px; border: 1.5px solid #dde3ed; border-radius: 6px; background: #fff; font-family: 'Be Vietnam Pro', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; color: #4a5568; }
+.ah-pager__btn:hover:not(:disabled) { background: #e3f2fd; color: #1565c0; border-color: #bbdefb; }
+.ah-pager__btn.active { background: #1565c0; color: #fff; border-color: #1565c0; }
+.ah-pager__btn:disabled { color: #ccc; cursor: default; }
+
+.ah-export-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; background: linear-gradient(135deg, #2e7d32, #43a047); color: #fff; border: none; border-radius: 8px; font-family: 'Be Vietnam Pro', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.18s; box-shadow: 0 2px 8px rgba(46,125,50,0.2); white-space: nowrap; }
+.ah-export-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(46,125,50,0.3); }
+.ah-export-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+.ah-dd-trigger {
+    padding: 9px 14px; border-radius: 8px; border: 1.5px solid #dde3ed;
+    font-family: 'Be Vietnam Pro', sans-serif; background: #f8fafc;
+    cursor: pointer; display: flex; justify-content: space-between;
+    align-items: center; transition: border-color 0.2s; user-select: none;
+    width: 100%;
+}
+.ah-dd-trigger:hover { border-color: #b0bec5; }
+
+.ah-dd-panel {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+    background: #fff; border: 1.5px solid #dde3ed; border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(21,101,192,0.14); z-index: 300; overflow: hidden;
+}
+
+.ah-dd-option {
+    padding: 11px 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #f8fafc; transition: background 0.12s;
+}
+.ah-dd-option:hover    { background: #f0f7ff; }
+.ah-dd-option.selected { background: #e3f2fd; }
+.ah-dd-option:last-child { border-bottom: none; }
+/* ── Action buttons (cột "Thao tác") ─────────────────────────────────────── */
+.ah-action-group {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    align-items: center;
+}
+
+.ah-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    min-width: 30px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 7px;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    box-sizing: border-box;
+    transition: filter 0.15s;
+}
+.ah-action-btn:hover { filter: brightness(0.96); }
+
+/* Nút icon (con mắt) -> ép thành hình vuông bằng chiều cao nút chữ */
+.ah-action-btn--icon {
+    width: 30px;
+    padding: 0;
+}
+
+.ah-action-btn--excuse,
+.ah-action-btn--view {
+    color: #1565c0;
+    background: #e3f2fd;
+}
+
+.ah-action-btn--cancel {
+    color: #c62828;
+    background: #ffebee;
+}

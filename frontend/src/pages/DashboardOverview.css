@@ -1,0 +1,150 @@
+.ov { display: flex; flex-direction: column; gap: 20px; font-family: 'Be Vietnam Pro', sans-serif; }
+
+.ov-hero {
+    background: linear-gradient(135deg, #1565c0 0%, #0288d1 100%);
+    border-radius: 16px;
+    padding: 28px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: 0 4px 20px rgba(21,101,192,0.28);
+}
+.ov-hero__title { font-size: 22px; font-weight: 700; color: #fff; margin: 0 0 6px; letter-spacing: -0.3px; }
+.ov-hero__sub   { font-size: 14px; color: rgba(255,255,255,0.75); margin: 0; }
+.ov-hero__date  { font-size: 13px; color: rgba(255,255,255,0.8); background: rgba(255,255,255,0.15); padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); white-space: nowrap; }
+
+.ov-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+@media (max-width: 900px) { .ov-stats { grid-template-columns: repeat(2,1fr); } }
+
+.ov-stat-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    border: 1px solid #e8edf3;
+    box-shadow: 0 1px 6px rgba(21,101,192,0.07);
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+}
+.ov-stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(21,101,192,0.12); }
+
+.ov-stat-card__bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--c);
+    opacity: 0.7;
+    border-radius: 14px 14px 0 0;
+}
+
+.ov-stat-card__icon {
+    width: 46px; height: 46px;
+    border-radius: 12px;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.ov-stat-card__icon svg { width: 21px; height: 21px; }
+
+.ov-stat-card__value { font-size: 28px; font-weight: 800; color: var(--c); line-height: 1; margin-bottom: 4px; letter-spacing: -1px; }
+.ov-stat-card__label { font-size: 13px; font-weight: 600; color: #4a5568; }
+.ov-stat-card__sub   { font-size: 11px; color: #8a9bb0; margin-top: 3px; }
+
+.ov-row { display: grid; grid-template-columns: 1fr 340px; gap: 14px; }
+@media (max-width: 900px) { .ov-row { grid-template-columns: 1fr; } }
+
+.ov-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px 22px;
+    border: 1px solid #e8edf3;
+    box-shadow: 0 1px 6px rgba(21,101,192,0.07);
+}
+
+.ov-card__header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f0f4f8;
+}
+.ov-card__title { font-size: 15px; font-weight: 700; color: #0d1b2a; margin: 0; }
+.ov-card__badge { font-size: 11px; font-weight: 600; background: #e3f2fd; color: #1565c0; padding: 3px 10px; border-radius: 20px; }
+
+.ov-chart-legend { display: flex; align-items: center; font-size: 12px; color: #4a5568; }
+.ov-chart-legend__dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+.ov-bar-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 160px;
+    gap: 8px;
+    padding-bottom: 4px;
+}
+.ov-bar-group { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+.ov-bar-wrap  { display: flex; gap: 4px; align-items: flex-end; height: 130px; width: 100%; }
+.ov-bar {
+    flex: 1;
+    border-radius: 4px 4px 0 0;
+    min-height: 4px;
+    transition: height 0.5s cubic-bezier(0.4,0,0.2,1);
+    position: relative;
+}
+.ov-bar--present { background: linear-gradient(180deg, #1976d2, #1565c0); }
+.ov-bar--absent  { background: linear-gradient(180deg, #ef5350, #c62828); }
+
+.ov-bar-tip {
+    position: absolute;
+    top: -18px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px; font-weight: 700;
+    color: #4a5568;
+    white-space: nowrap;
+}
+.ov-bar-label { font-size: 11px; font-weight: 600; color: #8a9bb0; }
+
+.ov-donut-card .ov-card__header { margin-bottom: 12px; }
+.ov-donut-wrap { position: relative; width: 140px; height: 140px; margin: 0 auto 16px; }
+.ov-donut-svg  { width: 100%; height: 100%; }
+.ov-donut-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+}
+.ov-donut-pct { font-size: 24px; font-weight: 800; color: #1565c0; line-height: 1; }
+.ov-donut-sub { font-size: 11px; color: #8a9bb0; margin-top: 3px; }
+
+.ov-donut-legend { display: flex; flex-direction: column; gap: 10px; }
+.ov-donut-legend__item {
+    display: flex; align-items: center; gap: 10px; font-size: 13px; color: #4a5568;
+}
+.ov-donut-legend__item span {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+}
+.ov-donut-legend__item strong { font-weight: 700; color: #0d1b2a; display: block; font-size: 14px; }
+
+.ov-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ov-table thead tr { background: #f8fafc; }
+.ov-table th { padding: 9px 14px; text-align: left; font-size: 12px; font-weight: 700; color: #8a9bb0; letter-spacing: 0.5px; text-transform: uppercase; border-bottom: 1px solid #f0f4f8; }
+.ov-table td { padding: 11px 14px; border-bottom: 1px solid #f8fafc; }
+.ov-table tbody tr:hover { background: #f8fafc; }
+.ov-table tbody tr:last-child td { border-bottom: none; }
+
+.ov-status { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; }
+.ov-status--present { background: #e8f5e9; color: #2e7d32; }
+.ov-status--late    { background: #fff8e1; color: #e65100; }
+.ov-status--absent  { background: #ffebee; color: #c62828; }
+
+.ov-system { }
+.ov-system__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ov-system__item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8fafc; border-radius: 8px; }
+.ov-system__dot  { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.ov-system__dot.ok  { background: #4caf50; box-shadow: 0 0 0 3px rgba(76,175,80,0.2); }
+.ov-system__dot.err { background: #f44336; box-shadow: 0 0 0 3px rgba(244,67,54,0.2); }
+.ov-system__label  { font-size: 13px; font-weight: 500; color: #4a5568; flex: 1; }
+.ov-system__status { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+.ov-system__status.ok  { background: #e8f5e9; color: #2e7d32; }
+.ov-system__status.err { background: #ffebee; color: #c62828; }

@@ -1,0 +1,305 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap');
+
+.reg-page {
+    min-height: 100vh;
+    display: flex;
+    background: #f0f4f8;
+    font-family: 'Be Vietnam Pro', sans-serif;
+}
+
+/* ── Left branding ── */
+.reg-left {
+    width: 300px;
+    flex-shrink: 0;
+    background: linear-gradient(155deg, #172f73 0%, #274394 58%, #1f5bb7 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 52px 36px;
+    position: relative;
+    overflow: hidden;
+}
+
+.reg-left::before {
+    content: '';
+    position: absolute;
+    top: -100px; right: -70px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    pointer-events: none;
+}
+
+.reg-left::after {
+    content: '';
+    position: absolute;
+    bottom: -70px; left: -50px;
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    pointer-events: none;
+}
+
+.reg-left__logo {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 44px;
+    position: relative; z-index: 1;
+}
+
+.reg-left__logo-icon {
+    width: 40px; height: 40px;
+    background: #fff;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,0.72);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.16);
+}
+
+.reg-left__logo-icon img { width: 35px; height: 35px; object-fit: contain; display: block; }
+
+.reg-left__logo-text {
+    font-size: 14px; font-weight: 800; color: #fff; letter-spacing: -0.4px;
+}
+
+.reg-left__headline {
+    font-size: 25px; font-weight: 800; color: #fff;
+    line-height: 1.2; letter-spacing: -0.6px;
+    margin: 0 0 12px;
+    position: relative; z-index: 1;
+}
+
+.reg-left__sub {
+    font-size: 13px; color: rgba(255,255,255,0.72);
+    line-height: 1.65; margin: 0 0 36px;
+    position: relative; z-index: 1;
+}
+
+.reg-left__features { display: flex; flex-direction: column; gap: 11px; position: relative; z-index: 1; }
+.reg-left__feature  { display: flex; align-items: center; gap: 10px; }
+.reg-left__feature-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.5); flex-shrink: 0; }
+.reg-left__feature span { font-size: 13px; color: rgba(255,255,255,0.8); font-weight: 500; }
+
+/* ── Right ── */
+.reg-right {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 14px;
+    overflow-y: auto;
+}
+
+/* ── Single card ── */
+.reg-card {
+    width: 100%;
+    max-width: 860px;
+    background: #fff;
+    border-radius: 20px;
+    padding: 36px 40px 32px;
+    box-shadow: 0 4px 28px rgba(21,101,192,0.10);
+    border: 1px solid #e8edf3;
+    animation: regFadeIn 0.3s ease;
+}
+
+@keyframes regFadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.reg-card__header {
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #f0f4f8;
+}
+
+.reg-card__title {
+    font-size: 20px; font-weight: 800; color: #0d1b2a;
+    margin: 0 0 3px; letter-spacing: -0.4px;
+}
+
+.reg-card__sub { font-size: 13px; color: #8a9bb0; margin: 0; }
+
+/* ── 2 column form body ── */
+.reg-body {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 0 28px;
+}
+
+/* ── Column divider ── */
+.reg-col-divider {
+    background: #f0f4f8;
+    align-self: stretch;
+}
+
+/* ── Column ── */
+.reg-col { display: flex; flex-direction: column; gap: 0; }
+
+.reg-col__title {
+    font-size: 11px; font-weight: 700; color: #b0bec5;
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+}
+
+.reg-col__title::after {
+    content: ''; flex: 1; height: 1px; background: #f0f4f8;
+}
+
+/* ── Grid inside column ── */
+.reg-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+}
+
+.reg-span2 { grid-column: span 2; }
+
+/* ── Field ── */
+.reg-field { display: flex; flex-direction: column; gap: 4px; }
+
+.reg-label { font-size: 11px; font-weight: 700; color: #4a5568; letter-spacing: 0.3px; }
+
+.reg-input-wrap { position: relative; }
+
+.reg-input-icon {
+    position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%); color: #b0bec5;
+    pointer-events: none; display: flex; align-items: center; z-index: 1;
+}
+
+.reg-input {
+    width: 100%;
+    padding: 9px 10px 9px 32px;
+    border-radius: 8px; border: 1.5px solid #dde3ed;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 13px; color: #0d1b2a; background: #f8fafc;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    box-sizing: border-box;
+}
+
+.reg-input.no-icon { padding-left: 10px; }
+
+.reg-input:focus {
+    border-color: #1976d2; background: #fff;
+    box-shadow: 0 0 0 3px rgba(25,118,210,0.1);
+}
+
+.reg-input:hover:not(:focus) { border-color: #b0bec5; }
+
+/* ── Info box ── */
+.reg-info {
+    background: #e3f2fd; border: 1px solid #bbdefb;
+    border-radius: 8px; padding: 9px 12px;
+    font-size: 11px; color: #1565c0; line-height: 1.6;
+    grid-column: span 2; margin-bottom: 2px;
+}
+
+/* ── Alerts ── */
+.reg-error {
+    background: #ffebee; color: #c62828;
+    padding: 9px 12px; border-radius: 8px; font-size: 12px;
+    border: 1px solid #ffcdd2; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 7px;
+    grid-column: span 2;
+}
+
+.reg-success {
+    background: #e8f5e9; color: #2e7d32;
+    padding: 9px 12px; border-radius: 8px; font-size: 12px;
+    border: 1px solid #a5d6a7; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 7px;
+    grid-column: span 2;
+}
+
+/* ── Footer row ── */
+.reg-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid #f0f4f8;
+    gap: 16px;
+}
+
+.reg-footer-link { font-size: 13px; color: #8a9bb0; }
+.reg-footer-link a { color: #1565c0; font-weight: 600; text-decoration: none; }
+.reg-footer-link a:hover { text-decoration: underline; }
+
+/* ── Submit button ── */
+.reg-btn {
+    padding: 11px 32px;
+    background: linear-gradient(135deg, #1565c0, #1976d2);
+    color: #fff; border: none; border-radius: 9px;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(21,101,192,0.25);
+}
+
+.reg-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(21,101,192,0.35);
+}
+
+.reg-btn:active   { transform: translateY(0); }
+.reg-btn:disabled { opacity: 0.65; cursor: default; transform: none; }
+
+/* ── Responsive ── */
+@media (max-width: 800px) {
+    .reg-left        { display: none; }
+    .reg-body        { grid-template-columns: 1fr; }
+    .reg-col-divider { display: none; }
+    .reg-card        { padding: 24px 18px; }
+    .reg-right       { padding: 20px 16px; }
+}
+
+@media (max-width: 480px) {
+    .reg-grid  { grid-template-columns: 1fr; }
+    .reg-span2 { grid-column: span 1; }
+    .reg-info  { grid-column: span 1; }
+}
+
+.reg-checkbox-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #4a5568; margin-bottom: 12px; cursor: pointer;
+}
+.reg-checkbox-row input { width: 15px; height: 15px; accent-color: #1976d2; cursor: pointer; }
+
+.reg-subject-list {
+    max-height: 160px; overflow-y: auto;
+    border: 1.5px solid #dde3ed; border-radius: 8px; background: #fff;
+}
+.reg-subject-item {
+    padding: 8px 12px; font-size: 12px; cursor: pointer;
+    border-bottom: 1px solid #f0f4f8; transition: background 0.15s;
+}
+.reg-subject-item:last-child { border-bottom: none; }
+.reg-subject-item:hover { background: #f0f7ff; }
+
+.reg-selected-subject {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #e3f2fd; border: 1px solid #bbdefb; border-radius: 8px;
+    padding: 9px 12px; font-size: 12px;
+}
+.reg-link-change, .reg-link-resend {
+    background: none; border: none; color: #1565c0; font-size: 11px;
+    font-weight: 700; cursor: pointer; text-decoration: underline;
+}
+
+.reg-code-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.reg-btn-secondary {
+    padding: 9px 16px; background: #1976d2; color: #fff; border: none;
+    border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    white-space: nowrap;
+}
+.reg-btn-secondary:disabled { opacity: 0.6; cursor: default; }
+
+.reg-verified-badge {
+    background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7;
+    border-radius: 8px; padding: 9px 12px; font-size: 12px; font-weight: 600;
+}

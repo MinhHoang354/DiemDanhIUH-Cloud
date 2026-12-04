@@ -1,0 +1,185 @@
+.admin-page { display: flex; flex-direction: column; gap: 20px; font-family: 'Be Vietnam Pro', sans-serif;}
+
+.admin-page__header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    flex-wrap: wrap; gap: 12px;
+}
+.admin-page__title { font-size: 22px; font-weight: 700; color: #0d1b2a; margin: 0 0 4px; letter-spacing: -0.4px; }
+.admin-page__sub   { font-size: 13px; color: #8a9bb0; margin: 0; }
+
+.admin-page__filters { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.ap-input {
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1.5px solid #dde3ed;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 14px;
+    color: #0d1b2a;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+    box-sizing: border-box;
+}
+.ap-input:focus { border-color: #1976d2; box-shadow: 0 0 0 3px rgba(25,118,210,0.1); }
+.ap-input:hover:not(:focus) { border-color: #b0bec5; }
+
+.ap-table-wrap { background: #fff; border-radius: 12px; box-shadow: 0 1px 8px rgba(21,101,192,0.08); overflow-x: auto; border: 1px solid #e8edf3; }
+
+.ap-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ap-table thead tr { background: linear-gradient(135deg, #1565c0, #1976d2); }
+.ap-table th { padding: 13px 16px; text-align: left; font-weight: 600; font-size: 12px; color: rgba(255,255,255,0.9); white-space: nowrap; letter-spacing: 0.3px; }
+.ap-table td { padding: 12px 16px; border-bottom: 1px solid #f0f4f8; vertical-align: middle; }
+.ap-table tbody tr.alt { background: #fafbfd; }
+.ap-table tbody tr:hover { background: #f0f7ff; transition: background 0.15s; }
+.ap-table tbody tr:last-child td { border-bottom: none; }
+
+.ap-empty { text-align: center !important; padding: 40px !important; color: #b0bec5; font-size: 14px; }
+
+.ap-badge {
+    display: inline-flex; align-items: center;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.ap-badge.green  { background: #e8f5e9; color: #2e7d32; }
+.ap-badge.orange { background: #fff3e0; color: #e65100; }
+.ap-badge.blue   { background: #e3f2fd; color: #1565c0; }
+.ap-badge.red    { background: #ffebee; color: #c62828; }
+
+.ap-actions { display: flex; gap: 6px; align-items: center; }
+
+.ap-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border: 1.5px solid transparent;
+    border-radius: 7px; font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all 0.18s; background: #eee; color: #333;
+}
+.ap-btn:hover    { filter: brightness(0.92); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.ap-btn:active   { transform: translateY(0); }
+.ap-btn--sm      { padding: 5px 10px; font-size: 13px; }
+.ap-btn--blue    { background: #1565c0; color: #fff; border-color: #1565c0; }
+.ap-btn--green   { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+.ap-btn--red     { background: #c62828; color: #fff; border-color: #c62828; }
+.ap-btn--orange  { background: #e65100; color: #fff; border-color: #e65100; }
+
+.ap-pager { display: flex; justify-content: center; gap: 4px; padding: 8px 0; }
+.ap-pager__btn {
+    min-width: 34px; height: 34px; border: 1.5px solid #dde3ed;
+    border-radius: 6px; background: #fff;
+    font-family: 'Be Vietnam Pro', sans-serif; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; color: #4a5568;
+}
+.ap-pager__btn:hover:not(:disabled) { background: #e3f2fd; color: #1565c0; border-color: #bbdefb; }
+.ap-pager__btn.active { background: #1565c0; color: #fff; border-color: #1565c0; }
+.ap-pager__btn:disabled { color: #ccc; cursor: default; }
+
+.ap-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.ap-modal {
+    background: #fff; border-radius: 16px; padding: 28px;
+    width: 560px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+    animation: modalIn 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes modalIn { from { opacity:0; transform: scale(0.93) translateY(12px); } to { opacity:1; transform: scale(1) translateY(0); } }
+
+.ap-modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #f0f4f8; }
+.ap-modal-header h3 { margin: 0; font-size: 17px; font-weight: 700; color: #0d1b2a; }
+.ap-modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #999; line-height:1; padding: 0 4px; border-radius: 4px; transition: all 0.15s; }
+.ap-modal-close:hover { background: #f5f5f5; color: #333; }
+
+.ap-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 4px; }
+.ap-span2     { grid-column: span 2; }
+
+.ap-form-field { display: flex; flex-direction: column; gap: 5px; }
+.ap-label { font-size: 12px; font-weight: 700; color: #4a5568; letter-spacing: 0.3px; }
+
+.ap-modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0f0f0; }
+
+.ap-error { background: #ffebee; color: #c62828; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; border: 1px solid #ffcdd2; display: flex; align-items: center; gap: 8px; }
+
+/* Custom select dropdown */
+.ap-select-trigger {
+    padding: 9px 14px; border-radius: 8px; border: 1.5px solid #dde3ed;
+    font-family: 'Be Vietnam Pro', sans-serif; font-size: 14px;
+    background: #fff; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    transition: border-color 0.2s; user-select: none;
+}
+.ap-select-trigger:hover { border-color: #b0bec5; }
+
+.ap-select-dropdown {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+    background: #fff; border: 1.5px solid #dde3ed; border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(21,101,192,0.12); z-index: 200; overflow: hidden;
+}
+
+.ap-select-option {
+    padding: 10px 14px; cursor: pointer;
+    transition: background 0.12s;
+    border-bottom: 1px solid #f8fafc;
+}
+.ap-select-option:hover    { background: #f0f7ff; }
+.ap-select-option.selected { background: #e3f2fd; }
+.ap-select-option:last-child { border-bottom: none; }
+
+/* Detail view */
+.ap-detail-grid { display: flex; flex-direction: column; gap: 0; }
+
+.ap-detail-avatar {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: linear-gradient(135deg, #1565c0, #29b6f6);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800; color: #fff;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 14px rgba(21,101,192,0.3);
+}
+
+.ap-detail-main { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #f0f4f8; }
+.ap-detail-name { font-size: 20px; font-weight: 700; color: #0d1b2a; margin: 0 0 8px; }
+
+.ap-detail-row {
+    display: flex; align-items: flex-start;
+    padding: 10px 0; border-bottom: 1px solid #f8fafc;
+    gap: 12px;
+}
+.ap-detail-row:last-child { border-bottom: none; }
+
+.ap-detail-label {
+    font-size: 12px; font-weight: 700; color: #8a9bb0;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    min-width: 130px; flex-shrink: 0; padding-top: 1px;
+}
+
+.ap-detail-value { font-size: 14px; font-weight: 500; color: #0d1b2a; word-break: break-all; }
+
+/* Toolbar */
+.ap-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ap-toolbar__left {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex: 1;
+    flex-wrap: wrap;
+}
+
+.ap-toolbar__search {
+    flex: 1;
+    min-width: 220px;
+    max-width: 320px;
+    margin: 0 !important;
+}
+
+.ap-toolbar__filter {
+    width: 180px;
+    flex-shrink: 0;
+    margin: 0 !important;
+}

@@ -1,0 +1,96 @@
+.admin-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: sticky;
+    top: var(--header-h, 68px);
+    align-self: flex-start;
+}
+
+.admin-sidebar__section {
+    padding: 6px 12px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #0d1b2a;
+    margin-top: 8px;
+}
+
+.admin-sidebar__section:first-child { margin-top: 0; }
+
+.admin-sidebar__link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 13px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #4a5568;
+    text-decoration: none;
+    transition: all 0.15s cubic-bezier(0.4,0,0.2,1);
+    cursor: pointer;
+    position: relative;
+    border: 1.5px solid transparent;
+}
+
+.admin-sidebar__link:hover {
+    background: #f0f7ff;
+    color: #0d1b2a;
+    border-color: #e3f2fd;
+}
+
+.admin-sidebar__link.active {
+    background: linear-gradient(135deg, #e3f2fd, #e8f5e9);
+    color: #0d1b2a;
+    font-weight: 700;
+    border-color: #bbdefb;
+    box-shadow: 0 2px 8px rgba(21,101,192,0.1);
+}
+
+.admin-sidebar__link.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 20%; bottom: 20%;
+    width: 3px;
+    background: #1565c0;
+    border-radius: 0 3px 3px 0;
+}
+
+.admin-sidebar__icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(21,101,192,0.07);
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.admin-sidebar__link:hover   .admin-sidebar__icon { background: rgba(21,101,192,0.12); }
+.admin-sidebar__link.active  .admin-sidebar__icon { background: rgba(21,101,192,0.15); }
+.admin-sidebar__icon svg { width: 16px; height: 16px; color: #1565c0; }
+
+.admin-sidebar__label { flex: 1; }
+
+.admin-sidebar__badge {
+    font-size: 10px;
+    font-weight: 700;
+    background: #1565c0;
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 20px;
+    min-width: 20px;
+    text-align: center;
+}
+
+.admin-sidebar__divider {
+    height: 1px;
+    background: #f0f4f8;
+    margin: 8px 0;
+}
