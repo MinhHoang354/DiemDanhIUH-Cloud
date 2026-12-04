@@ -32,6 +32,7 @@ const F = ({ label, icon, span2, children }) => (
 );
 
 export default function RegisterPage() {
+    const [accountType, setAccountType] = useState('STUDENT');
     const [form,    setForm]    = useState({ ...emptyForm });
     const [error,   setError]   = useState('');
     const [success, setSuccess] = useState('');
@@ -188,6 +189,26 @@ export default function RegisterPage() {
         if (form.password.length < 6) { setError('Mật khẩu phải ít nhất 6 ký tự!'); return; }
         if (form.password !== form.confirmPassword) { setError('Mật khẩu xác nhận không khớp!'); return; }
 
+        if (accountType === 'TEACHER') {
+            if (!form.fullName?.trim()) { setError('Họ tên giảng viên không được để trống!'); return; }
+            if (!isValidFullName(form.fullName)) { setError('Họ và tên chỉ được chứa chữ và khoảng trắng.'); return; }
+            setLoading(true);
+            try {
+                await api.post('/auth/register-teacher', {
+                    username,
+                    password: form.password,
+                    fullName: form.fullName.trim(),
+                    email: form.email?.trim() || null,
+                });
+                setSuccess('Đăng ký tài khoản giảng viên thành công! Đang chuyển đến trang đăng nhập...');
+                setTimeout(() => navigate('/login'), 900);
+            } catch (err) {
+                setError(err.response?.data?.message || 'Đăng ký giảng viên thất bại!');
+            }
+            setLoading(false);
+            return;
+        }
+
         let payload = { username, password: form.password, email: null };
 
         if (linkExisting) {
@@ -251,14 +272,71 @@ export default function RegisterPage() {
 
                     {/* Header */}
                     <div className="reg-card__header">
-                        <h2 className="reg-card__title">Đăng ký tài khoản</h2>
-                        <p className="reg-card__sub">Điền đầy đủ thông tin để hoàn tất đăng ký</p>
+                        <h2 className="reg-card__title">
+                            {accountType === 'TEACHER' ? 'Đăng ký tài khoản Giảng viên' : 'Đăng ký tài khoản Sinh viên'}
+                        </h2>
+                        <p className="reg-card__sub">Chọn loại tài khoản và điền đầy đủ thông tin</p>
+                        <div className="reg-role-tabs" role="tablist">
+                            <button
+                                type="button"
+                                className={`reg-role-tab${accountType === 'STUDENT' ? ' active' : ''}`}
+                                onClick={() => { setAccountType('STUDENT'); setError(''); setSuccess(''); }}
+                            >
+                                Sinh viên
+                            </button>
+                            <button
+                                type="button"
+                                className={`reg-role-tab${accountType === 'TEACHER' ? ' active' : ''}`}
+                                onClick={() => { setAccountType('TEACHER'); setLinkExisting(false); setError(''); setSuccess(''); }}
+                            >
+                                Giảng viên
+                            </button>
+                        </div>
                     </div>
 
                     {error   && <div className="reg-error"   style={{ marginBottom:16 }}>{error}</div>}
                     {success && <div className="reg-success" style={{ marginBottom:16 }}>{success}</div>}
 
-                    {/* 2-column body */}
+                    {accountType === 'TEACHER' ? (
+                        <div className="reg-body">
+                            <div className="reg-col">
+                                <div className="reg-col__title">Thông tin tài khoản</div>
+                                <div className="reg-grid">
+                                    <F label="Tên đăng nhập *" icon={<IconUser />} span2>
+                                        <input className="reg-input" placeholder="VD: gv_nguyenvana"
+                                            value={form.username} onChange={e => set('username', e.target.value)}
+                                            autoComplete="username"/>
+                                    </F>
+                                    <F label="Mật khẩu * (≥ 6 ký tự)" icon={<IconLock />}>
+                                        <input className="reg-input" type="password" placeholder="••••••"
+                                            value={form.password} onChange={e => set('password', e.target.value)}/>
+                                    </F>
+                                    <F label="Xác nhận mật khẩu *" icon={<IconLock />}>
+                                        <input className="reg-input" type="password" placeholder="••••••"
+                                            value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)}/>
+                                    </F>
+                                </div>
+                            </div>
+                            <div className="reg-col-divider"/>
+                            <div className="reg-col">
+                                <div className="reg-col__title">Thông tin giảng viên</div>
+                                <div className="reg-grid">
+                                    <div className="reg-info reg-span2">
+                                        Tài khoản giảng viên có quyền tạo lớp học, cấp mã tham gia, mở buổi điểm danh, quản lý lịch học và xuất báo cáo Excel.
+                                    </div>
+                                    <F label="Họ và tên giảng viên *" icon={<IconUser />} span2>
+                                        <input className="reg-input" placeholder="VD: Nguyễn Văn A"
+                                            value={form.fullName} onChange={e => set('fullName', e.target.value)}/>
+                                    </F>
+                                    <F label="Email liên hệ (không bắt buộc)" icon={<IconMail />} span2>
+                                        <input className="reg-input" type="email" placeholder="giangvien@iuh.edu.vn"
+                                            value={form.email} onChange={e => set('email', e.target.value)}/>
+                                    </F>
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                    /* 2-column body */
                     <div className="reg-body">
 
                         {/* ── Cột trái: Tài khoản ── */}
@@ -450,6 +528,7 @@ export default function RegisterPage() {
                             )}
                         </div>
                     </div>
+                    )}
 
                     {/* Footer row: link + button */}
                     <div className="reg-footer-row">
@@ -459,10 +538,10 @@ export default function RegisterPage() {
                         <button type="submit" className="reg-btn"
                             disabled={
                                 loading ||
-                                (linkExisting && !verified) ||
-                                (!linkExisting && form.email?.trim() && !emailVerified)
+                                (accountType === 'STUDENT' && linkExisting && !verified) ||
+                                (accountType === 'STUDENT' && !linkExisting && form.email?.trim() && !emailVerified)
                             }>
-                            {loading ? 'Đang đăng ký...' : 'Tạo tài khoản'}
+                            {loading ? 'Đang đăng ký...' : (accountType === 'TEACHER' ? 'Tạo tài khoản Giảng viên' : 'Tạo tài khoản')}
                         </button>
                     </div>
 

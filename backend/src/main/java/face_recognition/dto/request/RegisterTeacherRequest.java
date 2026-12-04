@@ -1,0 +1,12 @@
+package face_recognition.dto.request;
+
+import lombok.Data;
+
+@Data
+public class RegisterTeacherRequest {
+    private String username;
+    private String password;
+    private String fullName;
+    private String email;
+    private String inviteCode;
+}

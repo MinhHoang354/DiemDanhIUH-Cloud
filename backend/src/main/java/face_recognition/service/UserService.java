@@ -23,6 +23,9 @@ public class UserService {
     private final FaceDataService faceDataService;
     private final UsernamePolicy usernamePolicy;
 
+    @org.springframework.beans.factory.annotation.Value("${app.teacher-register-code:}")
+    private String teacherRegisterCode;
+
     public UserResponse changeEmail(String currentUsername, String newEmail) {
         throw new RuntimeException("Sinh viên không được tự chỉnh sửa email. Vui lòng liên hệ quản trị viên.");
     }
@@ -81,6 +84,50 @@ public class UserService {
             subject.setFaceImagesPath("./faces_db/subject_"+nextLabel+"/"); subject.setIsTrained(false);
         }
         User saved=userRepository.save(user); subject.setLinkedUser(saved); subjectRepository.save(subject); return toDTO(saved);
+    }
+
+    @Transactional
+    public UserResponse registerTeacher(RegisterTeacherRequest request) {
+        if (teacherRegisterCode != null && !teacherRegisterCode.isBlank()) {
+            String provided = request.getInviteCode() == null ? "" : request.getInviteCode().trim();
+            if (!teacherRegisterCode.trim().equals(provided)) {
+                throw new RuntimeException("Mã đăng ký giảng viên không hợp lệ!");
+            }
+        }
+        String username = usernamePolicy.normalizeAndValidate(request.getUsername());
+        if (request.getPassword() == null || request.getPassword().length() < 6) {
+            throw new RuntimeException("Mật khẩu phải ít nhất 6 ký tự!");
+        }
+        if (userRepository.existsByUsername(username)) {
+            throw new RuntimeException("Tên đăng nhập đã tồn tại!");
+        }
+        if (request.getFullName() == null || request.getFullName().isBlank()) {
+            throw new RuntimeException("Họ tên giảng viên không được để trống!");
+        }
+        validateFullName(request.getFullName());
+
+        String email = request.getEmail() == null ? null : request.getEmail().trim();
+        if (email != null && !email.isBlank()) {
+            if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                throw new RuntimeException("Email không hợp lệ!");
+            }
+            if (userRepository.existsByEmail(email)) {
+                throw new RuntimeException("Email này đã được sử dụng bởi tài khoản khác!");
+            }
+        } else {
+            email = null;
+        }
+
+        User teacher = new User();
+        teacher.setUsername(username);
+        teacher.setPassword(passwordEncoder.encode(request.getPassword()));
+        teacher.setFullName(request.getFullName().trim());
+        teacher.setEmail(email);
+        teacher.setRole(User.Role.ADMIN);
+        teacher.setIsLocked(false);
+        teacher.setIsDeleted(false);
+        teacher.setSessionVersion(0L);
+        return toDTO(userRepository.save(teacher));
     }
 
     @Transactional

@@ -4,6 +4,7 @@ import face_recognition.dto.request.ChangeEmailRequest;
 import face_recognition.dto.request.ChangePasswordRequest;
 import face_recognition.dto.request.ChangeUsernameRequest;
 import face_recognition.dto.request.RegisterRequest;
+import face_recognition.dto.request.RegisterTeacherRequest;
 import face_recognition.dto.request.AdminResetPasswordRequest;
 import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.response.UserResponse;
@@ -76,6 +77,12 @@ public class UserController {
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest body) {
         try { return ResponseEntity.ok(userService.register(body)); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+    }
+
+    @PostMapping("/register-teacher")
+    public ResponseEntity<?> registerTeacher(@RequestBody RegisterTeacherRequest body) {
+        try { return ResponseEntity.ok(userService.registerTeacher(body)); }
         catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
     }
 

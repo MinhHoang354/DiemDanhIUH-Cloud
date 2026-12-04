@@ -303,3 +303,31 @@
     background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7;
     border-radius: 8px; padding: 9px 12px; font-size: 12px; font-weight: 600;
 }
+
+.reg-role-tabs {
+    display: inline-flex;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 4px;
+    background: #eef2f7;
+    border-radius: 12px;
+}
+
+.reg-role-tab {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.reg-role-tab.active {
+    background: #172f73;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(23, 47, 115, 0.22);
+}
