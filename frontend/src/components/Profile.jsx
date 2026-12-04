@@ -146,7 +146,7 @@ export default function Profile() {
 
               <OverflowMarqueeText text={account.username} className="profile-account__name" />
               <span className={`profile-role-badge ${account.role === 'ADMIN' ? 'profile-role-badge--admin' : ''}`}>
-                {account.role === 'ADMIN' ? 'ADMIN' : 'SINH VIÊN'}
+                {account.role === 'ADMIN' ? 'GIẢNG VIÊN / QUẢN TRỊ' : 'SINH VIÊN'}
               </span>
 
               <div className="profile-account__meta">
@@ -170,7 +170,7 @@ export default function Profile() {
             </section>
 
             <section className="profile-card">
-              <div className="profile-card__header"><h2>Thông tin sinh viên</h2><span className="profile-readonly-badge">Chỉ xem</span></div>
+              <div className="profile-card__header"><h2>{account.role === 'ADMIN' ? 'Thông tin giảng viên / quản trị' : 'Thông tin sinh viên'}</h2><span className="profile-readonly-badge">Chỉ xem</span></div>
               {subject ? (
                 <>
                   <div className="profile-readonly-grid">
@@ -191,6 +191,12 @@ export default function Profile() {
                     ) : <p className="profile-muted">Bạn chưa tham gia lớp nào.</p>}
                   </div>
                 </>
+              ) : account.role === 'ADMIN' ? (
+                <div className="profile-readonly-grid">
+                  <Row label="Tên đăng nhập" value={account.username} />
+                  <Row label="Email" value={account.email} />
+                  <Row label="Vai trò" value="Giảng viên / Quản trị hệ thống" />
+                </div>
               ) : <p className="profile-muted">Tài khoản này chưa liên kết hồ sơ sinh viên.</p>}
             </section>
           </div>

@@ -27,6 +27,7 @@ function IconLock() {
 
 export default function LoginPage() {
     const [form,    setForm]    = useState({ username: '', password: '' });
+    const [showPwd, setShowPwd] = useState(false);
     const [error,   setError]   = useState('');
     const [loading, setLoading] = useState(false);
     const [showServerCfg, setShowServerCfg] = useState(false);
@@ -42,17 +43,23 @@ export default function LoginPage() {
 
     const handleSubmit = async e => {
         e.preventDefault();
+        const username = form.username.trim();
+        if (!username || !form.password) {
+            setError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
+            return;
+        }
         setError('');
         setLoading(true);
         try {
-            const res = await api.post('/auth/login', form);
+            const res = await api.post('/auth/login', { username, password: form.password });
             saveAuthSession(res.data);
+            api.get('/face/warmup').catch(() => {});
             navigate('/home');
         } catch (err) {
             if (!err.response) {
-                setError(`Không thể kết nối máy chủ (${getApiOrigin()}).`);
+                setError('Không thể kết nối máy chủ. Vui lòng thử lại sau vài giây.');
             } else {
-                setError('Sai tên đăng nhập hoặc mật khẩu!');
+                setError(err.response?.data?.message || 'Sai tên đăng nhập hoặc mật khẩu!');
             }
         }
         setLoading(false);
@@ -75,7 +82,7 @@ export default function LoginPage() {
                 </h1>
 
                 <p className="login-left__sub">
-                    Đăng nhập để điểm danh, theo dõi lịch và xem lại kết quả của bạn.
+                    Đăng nhập để điểm danh, quản lý lớp học, theo dõi lịch và xem lại kết quả.
                 </p>
 
             </div>
@@ -83,8 +90,16 @@ export default function LoginPage() {
             {/* ── Right form ── */}
             <div className="login-right">
                 <div className="login-card">
+                    <div className="login-mobile-brand">
+                        <img src="/iuh-logo.png" alt="Logo IUH" />
+                        <div>
+                            <div className="login-mobile-brand__name">Hệ thống điểm danh IUH</div>
+                            <div className="login-mobile-brand__sub">Cổng giảng viên & sinh viên</div>
+                        </div>
+                    </div>
+
                     <h2 className="login-card__title">Chào mừng trở lại</h2>
-                    <p className="login-card__sub">Đăng nhập để tiếp tục sử dụng hệ thống</p>
+                    <p className="login-card__sub">Đăng nhập bằng tài khoản sinh viên hoặc giảng viên</p>
 
                     {error && (
                         <div className="login-error">
@@ -94,12 +109,12 @@ export default function LoginPage() {
 
                     <form onSubmit={handleSubmit}>
                         <div className="login-field">
-                            <label className="login-label">Tên đăng nhập</label>
+                            <label className="login-label">Tên đăng nhập hoặc email</label>
                             <div className="login-input-wrap">
                                 <span className="login-input-icon"><IconUser /></span>
                                 <input
                                     className="login-input"
-                                    placeholder="Nhập username..."
+                                    placeholder="Nhập tên đăng nhập hoặc email..."
                                     value={form.username}
                                     onChange={e => setForm({ ...form, username: e.target.value })}
                                     autoComplete="username"
@@ -113,14 +128,23 @@ export default function LoginPage() {
                             <div className="login-input-wrap">
                                 <span className="login-input-icon"><IconLock /></span>
                                 <input
-                                    className="login-input"
-                                    type="password"
+                                    className="login-input login-input--pwd"
+                                    type={showPwd ? 'text' : 'password'}
                                     placeholder="Nhập mật khẩu..."
                                     value={form.password}
                                     onChange={e => setForm({ ...form, password: e.target.value })}
                                     autoComplete="current-password"
                                     required
                                 />
+                                <button
+                                    type="button"
+                                    className="login-pwd-toggle"
+                                    onClick={() => setShowPwd(v => !v)}
+                                    tabIndex={-1}
+                                    aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                >
+                                    {showPwd ? 'Ẩn' : 'Hiện'}
+                                </button>
                             </div>
                             <div style={{ textAlign: 'right', marginTop: 6 }}>
                                 <Link to="/forgot-password" className="login-forgot-link">
@@ -135,7 +159,7 @@ export default function LoginPage() {
                     </form>
 
                     <p className="login-footer">
-                        Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link>
+                        Chưa có tài khoản? <Link to="/register">Đăng ký Sinh viên / Giảng viên</Link>
                     </p>
 
                     {process.env.REACT_APP_COMMERCIAL !== '1' && (

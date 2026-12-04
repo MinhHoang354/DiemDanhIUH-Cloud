@@ -50,7 +50,7 @@ public class UserService {
     public UserResponse register(RegisterRequest request) {
         String username=usernamePolicy.normalizeAndValidate(request.getUsername());
         if (request.getPassword()==null || request.getPassword().length()<6) throw new RuntimeException("Mật khẩu phải ít nhất 6 ký tự!");
-        if (userRepository.existsByUsername(username)) throw new RuntimeException("Username đã tồn tại!");
+        if (userRepository.existsByUsernameIgnoreCase(username)) throw new RuntimeException("Tên đăng nhập đã tồn tại!");
 
         User user=new User(); user.setUsername(username); user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(User.Role.USER); user.setIsLocked(false);
@@ -70,7 +70,7 @@ public class UserService {
             String email=request.getEmail()==null?null:request.getEmail().trim();
             if (email != null && !email.isBlank()) {
                 if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) throw new RuntimeException("Email không hợp lệ!");
-                if (userRepository.existsByEmail(email)) throw new RuntimeException("Email này đã được sử dụng bởi tài khoản khác!");
+                if (userRepository.existsByEmailIgnoreCase(email)) throw new RuntimeException("Email này đã được sử dụng bởi tài khoản khác!");
                 subjectLinkService.consumeEmailToken(request.getEmailVerificationToken(),email);
             } else email=null;
             if (request.getPhone()!=null && !request.getPhone().isBlank() && !request.getPhone().matches("^[0-9]+$"))
@@ -98,7 +98,7 @@ public class UserService {
         if (request.getPassword() == null || request.getPassword().length() < 6) {
             throw new RuntimeException("Mật khẩu phải ít nhất 6 ký tự!");
         }
-        if (userRepository.existsByUsername(username)) {
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new RuntimeException("Tên đăng nhập đã tồn tại!");
         }
         if (request.getFullName() == null || request.getFullName().isBlank()) {
@@ -111,7 +111,7 @@ public class UserService {
             if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
                 throw new RuntimeException("Email không hợp lệ!");
             }
-            if (userRepository.existsByEmail(email)) {
+            if (userRepository.existsByEmailIgnoreCase(email)) {
                 throw new RuntimeException("Email này đã được sử dụng bởi tài khoản khác!");
             }
         } else {

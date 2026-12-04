@@ -54,6 +54,7 @@ export default function ScanPage() {
     const [isFocused, setIsFocused] = useState(false);
     const [status, setStatus] = useState('');
     useEffect(() => { statusTextRef.current = status; }, [status]);
+    useEffect(() => { api.get('/face/warmup').catch(() => {}); }, []);
     const [statusType, setStatusType] = useState('info');
     const [result, setResult] = useState(null);
     const [imageCount, setImageCount] = useState(0);

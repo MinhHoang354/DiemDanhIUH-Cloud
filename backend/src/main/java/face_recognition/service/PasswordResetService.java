@@ -35,7 +35,11 @@ public class PasswordResetService {
         if (username == null || username.isBlank())
             throw new RuntimeException("Vui lòng nhập tên đăng nhập!");
 
-        User user = userRepository.findByUsername(username.trim())
+        String key = username.trim();
+        User user = userRepository.findFirstByUsernameIgnoreCase(key)
+                .or(() -> key.contains("@")
+                        ? userRepository.findFirstByEmailIgnoreCaseOrderByIdAsc(key)
+                        : java.util.Optional.empty())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản với tên đăng nhập này!"));
 
         if (Boolean.TRUE.equals(user.getIsLocked()))
@@ -45,7 +49,8 @@ public class PasswordResetService {
 
         String code = String.valueOf(100000 + new SecureRandom().nextInt(900000));
         subjectLinkService.sendVerificationCodeMail(user.getEmail(), user.getFullName(), code);
-        codeStore.put(username.trim(), new CodeEntry(code, System.currentTimeMillis() + CODE_TTL_MS));
+        codeStore.put(key.toLowerCase(), new CodeEntry(code, System.currentTimeMillis() + CODE_TTL_MS));
+        codeStore.put(user.getUsername().toLowerCase(), new CodeEntry(code, System.currentTimeMillis() + CODE_TTL_MS));
 
         return maskEmail(user.getEmail());
     }
@@ -54,16 +59,24 @@ public class PasswordResetService {
         if (username == null || username.isBlank())
             throw new RuntimeException("Vui lòng nhập tên đăng nhập!");
 
-        CodeEntry entry = codeStore.get(username.trim());
+        String key = username.trim();
+        CodeEntry entry = codeStore.get(key.toLowerCase());
         if (entry == null || entry.expiresAt() < System.currentTimeMillis())
             throw new RuntimeException("Mã xác nhận đã hết hạn, vui lòng gửi lại!");
-        if (!entry.code().equals(code))
+        if (!entry.code().equals(code == null ? "" : code.trim()))
             throw new RuntimeException("Mã xác nhận không đúng!");
 
-        codeStore.remove(username.trim());
+        User user = userRepository.findFirstByUsernameIgnoreCase(key)
+                .or(() -> key.contains("@")
+                        ? userRepository.findFirstByEmailIgnoreCaseOrderByIdAsc(key)
+                        : java.util.Optional.empty())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
+
+        codeStore.remove(key.toLowerCase());
+        codeStore.remove(user.getUsername().toLowerCase());
 
         String token = UUID.randomUUID().toString();
-        tokenStore.put(token, new TokenEntry(username.trim(), System.currentTimeMillis() + TOKEN_TTL_MS));
+        tokenStore.put(token, new TokenEntry(user.getUsername(), System.currentTimeMillis() + TOKEN_TTL_MS));
         return token;
     }
 

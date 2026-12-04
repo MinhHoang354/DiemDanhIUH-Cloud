@@ -120,6 +120,15 @@ public class PythonFaceService {
         return ((Number) result.get("count")).intValue();
     }
 
+    public void warmUpAsync() {
+        pythonWebClient.get().uri("/health")
+                .retrieve()
+                .bodyToMono(String.class)
+                .timeout(Duration.ofSeconds(45))
+                .onErrorResume(ex -> Mono.empty())
+                .subscribe();
+    }
+
     public DuplicateScanResult scanDuplicates(List<Map<String, Object>> subjects) {
         return pythonWebClient.post().uri("/duplicates/scan")
                 .header("X-Internal-Key", internalKey)

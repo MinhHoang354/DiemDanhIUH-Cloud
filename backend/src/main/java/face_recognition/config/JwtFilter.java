@@ -44,13 +44,18 @@ public class JwtFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        if ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)) {
+        if ("/".equals(path) || "/health".equals(path) || "/api/health".equals(path)) {
+            return true;
+        }
+        if ("/api/auth/login".equals(path)
+                || "/api/auth/register".equals(path)
+                || "/api/auth/register-teacher".equals(path)) {
             return true;
         }
         if (path.startsWith("/api/subject-link/") || path.startsWith("/api/password-reset/")) {
             return true;
         }
-        if ("/api/users/register".equals(path)) {
+        if ("/api/users/register".equals(path) || "/api/users/register-teacher".equals(path)) {
             return true;
         }
         return false;

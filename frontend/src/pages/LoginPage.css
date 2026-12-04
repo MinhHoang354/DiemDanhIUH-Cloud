@@ -264,8 +264,61 @@
 
 .login-footer a:hover { text-decoration: underline; }
 
+.login-input--pwd {
+    padding-right: 54px;
+}
+
+.login-pwd-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+}
+
+.login-pwd-toggle:hover {
+    color: #0f275c;
+}
+
+.login-mobile-brand {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.login-mobile-brand img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    padding: 5px;
+    background: #eff6ff;
+    border-radius: 12px;
+}
+
+.login-mobile-brand__name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f275c;
+}
+
+.login-mobile-brand__sub {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
 @media (max-width: 768px) {
     .login-left { display: none; }
+    .login-mobile-brand { display: flex; }
     .login-card { padding: 28px 20px; }
 }
 

@@ -36,6 +36,9 @@ export function setSavedServerOrigin(origin) {
 }
 
 export function getApiOrigin() {
+    if (process.env.REACT_APP_COMMERCIAL === '1' && process.env.REACT_APP_API_ORIGIN) {
+        return normalizeServerOrigin(process.env.REACT_APP_API_ORIGIN);
+    }
     const saved = getSavedServerOrigin();
     if (saved) return saved;
     if (process.env.REACT_APP_API_ORIGIN) {

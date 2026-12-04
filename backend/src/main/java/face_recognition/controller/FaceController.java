@@ -2,6 +2,7 @@ package face_recognition.controller;
 
 import face_recognition.service.FaceDataService;
 import face_recognition.service.FaceOperationException;
+import face_recognition.service.PythonFaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -14,6 +15,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FaceController {
     private final FaceDataService faceDataService;
+    private final PythonFaceService pythonFaceService;
+
+    @GetMapping("/warmup")
+    public ResponseEntity<?> warmUp() {
+        pythonFaceService.warmUpAsync();
+        return ResponseEntity.ok(Map.of("warming", true));
+    }
 
     @DeleteMapping("/reset/{subjectId}")
     public ResponseEntity<?> resetFace(@PathVariable Long subjectId, Authentication authentication) {

@@ -31,7 +31,11 @@ export function getAuthToken() {
 export function saveAuthSession(data) {
   AUTH_STORAGE_KEYS.forEach((key) => {
     const value = data?.[key];
-    if (value === undefined || value === null) return;
+    if (value === undefined || value === null || value === '') {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+      return;
+    }
     const normalized = String(value);
     localStorage.setItem(key, normalized);
     sessionStorage.setItem(key, normalized);
