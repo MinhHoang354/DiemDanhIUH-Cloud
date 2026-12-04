@@ -42,15 +42,12 @@ services:
       - key: FACE_SERVICE_INTERNAL_KEY
         value: "iuh-cloud-internal-key-2026"
       - key: FACE_SERVICE_TIMEOUT_SECONDS
-        value: "60"
+        value: "75"
+      - key: FACE_SERVICE_URL
+        value: "https://diemdanh-face.onrender.com"
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
         fromDatabase:
           name: diemdanh-db
           property: connectionString
-      - key: FACE_SERVICE_HOST
-        fromService:
-          type: web
-          name: diemdanh-face
-          property: host
