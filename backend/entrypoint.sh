@@ -8,7 +8,11 @@ if [ -n "${DATABASE_URL:-}" ] && [ -z "${SPRING_DATASOURCE_URL:-}" ]; then
   hostdb="${stripped#*@}"
   db_user="${creds%%:*}"
   db_pass="${creds#*:}"
-  export SPRING_DATASOURCE_URL="jdbc:postgresql://${hostdb}?sslmode=prefer"
+  case "${hostdb}" in
+    *\?*) sep="&" ;;
+    *) sep="?" ;;
+  esac
+  export SPRING_DATASOURCE_URL="jdbc:postgresql://${hostdb}${sep}sslmode=prefer"
   export SPRING_DATASOURCE_USERNAME="${db_user}"
   export SPRING_DATASOURCE_PASSWORD="${db_pass}"
 fi
