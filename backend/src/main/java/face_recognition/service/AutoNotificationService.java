@@ -34,7 +34,7 @@ public class AutoNotificationService {
         }
 
         int threshold = cfg.getAutoSendThreshold();
-        List<Object[]> rows = attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold, null);
+        List<Object[]> rows = attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold);
 
         for (Object[] row : rows) {
             Long subjectId = (Long) row[0];

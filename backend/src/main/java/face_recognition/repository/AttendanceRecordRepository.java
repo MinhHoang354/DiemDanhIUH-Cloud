@@ -25,16 +25,19 @@ public interface AttendanceRecordRepository extends
     Optional<AttendanceRecord> findBySessionIdAndSubjectId(Long sessionId, Long subjectId);
     long deleteBySession_Id(Long sessionId);
 
-    // Số buổi ABSENT của 1 subject (tính từ một thời điểm, ví dụ đầu kỳ)
     @Query("select count(a) from AttendanceRecord a " +
             "where a.subject.id = :subjectId and a.status = 'ABSENT' " +
-            "and (:from is null or a.checkedAt >= :from)")
+            "and a.checkedAt >= :from")
     long countAbsences(@Param("subjectId") Long subjectId,
                        @Param("from") LocalDateTime from);
 
-    // Danh sách subjectId + số buổi nghỉ >= threshold (toàn hệ thống)
     @Query("select a.subject.id, count(a) from AttendanceRecord a " +
-            "where a.status = 'ABSENT' and (:from is null or a.checkedAt >= :from) " +
+            "where a.status = 'ABSENT' " +
+            "group by a.subject.id having count(a) >= :threshold")
+    List<Object[]> findSubjectIdsWithAbsencesAtLeast(@Param("threshold") long threshold);
+
+    @Query("select a.subject.id, count(a) from AttendanceRecord a " +
+            "where a.status = 'ABSENT' and a.checkedAt >= :from " +
             "group by a.subject.id having count(a) >= :threshold")
     List<Object[]> findSubjectIdsWithAbsencesAtLeast(@Param("threshold") long threshold,
                                                      @Param("from") LocalDateTime from);

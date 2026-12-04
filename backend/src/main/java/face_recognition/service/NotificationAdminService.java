@@ -230,7 +230,7 @@ public class NotificationAdminService {
     }
 
     private List<WarnedStudentResponse> getWarnedSubjectsWithCount(int threshold) {
-        List<Object[]> rows = attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold, null);
+        List<Object[]> rows = attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold);
         return rows.stream().map(row -> {
             Long subjectId = (Long) row[0];
             long count = (Long) row[1];
