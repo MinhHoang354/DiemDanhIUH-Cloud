@@ -26,12 +26,10 @@ RUN mkdir -p /app/models && \
       "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx" \
      || curl -fSL -o /app/models/face_detection_yunet_2023mar.onnx \
       "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx") && \
-    (curl -fSL -o /app/models/face_recognition_sface_2021dec.onnx \
-      "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx" \
-     || curl -fSL -o /app/models/face_recognition_sface_2021dec.onnx \
-      "https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx") && \
+    curl -fSL -o /app/models/w600k_mbf.onnx \
+      "https://huggingface.co/PcZerokey/insightface/resolve/main/buffalo_s/w600k_mbf.onnx" && \
     test $(stat -c%s /app/models/face_detection_yunet_2023mar.onnx) -gt 100000 && \
-    test $(stat -c%s /app/models/face_recognition_sface_2021dec.onnx) -gt 10000000
+    test $(stat -c%s /app/models/w600k_mbf.onnx) -gt 10000000
 
 COPY app.py /app/app.py
 

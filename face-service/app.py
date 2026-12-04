@@ -18,22 +18,33 @@ try:
 except ImportError:
     psycopg2 = None
 
-ENGINE_VERSION = "sface-yunet-v1"
+ENGINE_VERSION = "arcface-w600k-512d"
 MODEL_DIR = Path(os.getenv("FACE_MODEL_DIR", "/app/models"))
 YUNET_PATH = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
-SFACE_PATH = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
+ARCFACE_PATH = MODEL_DIR / "w600k_mbf.onnx"
 
 INTERNAL_KEY = os.getenv("FACE_SERVICE_INTERNAL_KEY", "iuh-cloud-internal-key-2026").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 MIN_TRAIN_IMAGES = int(os.getenv("FACE_MIN_TRAIN_IMAGES", "50"))
 MIN_FACE_SIZE_PX = int(os.getenv("FACE_MIN_FACE_SIZE_PX", "70"))
 
-# SFace cosine similarity thresholds (OpenCV official LFW threshold = 0.363)
-SFACE_MATCH_SIM = float(os.getenv("SFACE_MATCH_SIM", "0.42"))
-SFACE_DUP_SIM = float(os.getenv("SFACE_DUP_SIM", "0.52"))
-SFACE_REVIEW_SIM = float(os.getenv("SFACE_REVIEW_SIM", "0.44"))
-SFACE_MARGIN = float(os.getenv("SFACE_MARGIN", "0.05"))
+# InsightFace ArcFace 512-dim cosine similarity thresholds (WebFace600K)
+ARCFACE_MATCH_SIM = float(os.getenv("ARCFACE_MATCH_SIM", "0.45"))
+ARCFACE_DUP_SIM = float(os.getenv("ARCFACE_DUP_SIM", "0.55"))
+ARCFACE_REVIEW_SIM = float(os.getenv("ARCFACE_REVIEW_SIM", "0.46"))
+ARCFACE_MARGIN = float(os.getenv("ARCFACE_MARGIN", "0.06"))
 MAX_PROTOTYPES = 5
+
+ARCFACE_DST_112 = np.array(
+    [
+        [38.2946, 51.6963],
+        [73.5318, 51.5014],
+        [56.0252, 71.7366],
+        [41.5493, 92.3655],
+        [70.7299, 92.2041],
+    ],
+    dtype=np.float32,
+)
 
 app = FastAPI(title="DiemDanhIUH Face Service")
 app.add_middleware(
@@ -133,6 +144,17 @@ def l2_normalize(vec: np.ndarray) -> np.ndarray:
     return v / norm if norm > 1e-12 else v
 
 
+def align_arcface_112(bgr: np.ndarray, face: np.ndarray) -> np.ndarray:
+    src = face[4:14].reshape(5, 2).astype(np.float32)
+    matrix, _ = cv2.estimateAffinePartial2D(src, ARCFACE_DST_112, method=cv2.LMEDS)
+    if matrix is None:
+        fx, fy, fw, fh = int(face[0]), int(face[1]), int(face[2]), int(face[3])
+        h, w = bgr.shape[:2]
+        crop = bgr[max(0, fy):min(h, fy + fh), max(0, fx):min(w, fx + fw)]
+        return cv2.resize(crop, (112, 112), interpolation=cv2.INTER_AREA)
+    return cv2.warpAffine(bgr, matrix, (112, 112), borderValue=0.0)
+
+
 def select_prototypes(embeddings: list[np.ndarray], k: int = MAX_PROTOTYPES) -> np.ndarray:
     mat = np.stack([l2_normalize(e) for e in embeddings], axis=0)
     if len(mat) <= k:
@@ -154,19 +176,17 @@ class FaceStore:
     def __init__(self):
         self.lock = threading.RLock()
         self.detector = None
-        self.recognizer = None
-        # label -> {"centroid": np.ndarray (128,), "prototypes": np.ndarray (K,128), "count": int}
+        self.net = None
         self.trained: dict[int, dict] = {}
-        # label -> list[np.ndarray] collected in-flight before /train
         self.pending: dict[int, list[np.ndarray]] = {}
 
     def init_models(self):
-        if not YUNET_PATH.exists() or not SFACE_PATH.exists():
+        if not YUNET_PATH.exists() or not ARCFACE_PATH.exists():
             raise RuntimeError(f"ONNX models missing in {MODEL_DIR}")
         self.detector = cv2.FaceDetectorYN.create(
             str(YUNET_PATH), "", (320, 320), score_threshold=0.72, nms_threshold=0.3, top_k=50
         )
-        self.recognizer = cv2.FaceRecognizerSF.create(str(SFACE_PATH), "")
+        self.net = cv2.dnn.readNetFromONNX(str(ARCFACE_PATH))
 
     def _pg_connect(self):
         if not DATABASE_URL or psycopg2 is None:
@@ -200,6 +220,8 @@ class FaceStore:
                 self.trained.clear()
                 for label, count, c_json, p_json in rows:
                     centroid = l2_normalize(np.array(json.loads(c_json), dtype=np.float32))
+                    if centroid.shape[0] != 512:
+                        continue
                     protos = np.array(json.loads(p_json), dtype=np.float32)
                     if protos.ndim == 1:
                         protos = protos.reshape(1, -1)
@@ -273,7 +295,6 @@ class FaceStore:
 
         valid_faces = [f for f in faces if float(f[2]) >= 40 and float(f[3]) >= 40]
         if len(valid_faces) > 1:
-            # Allow minor background ghost detections only if primary face is >3.5x larger
             areas = sorted([float(f[2] * f[3]) for f in valid_faces], reverse=True)
             if areas[1] > areas[0] * 0.30:
                 raise HTTPException(
@@ -289,13 +310,21 @@ class FaceStore:
                 detail={"code": "FACE_TOO_SMALL", "message": "Khuôn mặt quá nhỏ. Vui lòng đưa mặt lại gần camera."},
             )
 
-        with self.lock:
-            aligned = self.recognizer.alignCrop(enhanced_img, face)
-            feat_orig = self.recognizer.feature(aligned)
-            aligned_flip = cv2.flip(aligned, 1)
-            feat_flip = self.recognizer.feature(aligned_flip)
+        aligned = align_arcface_112(enhanced_img, face)
+        flipped = cv2.flip(aligned, 1)
+        blob = cv2.dnn.blobFromImages(
+            [aligned, flipped],
+            scalefactor=1.0 / 127.5,
+            size=(112, 112),
+            mean=(127.5, 127.5, 127.5),
+            swapRB=True,
+        )
 
-        emb = l2_normalize(l2_normalize(feat_orig) + l2_normalize(feat_flip))
+        with self.lock:
+            self.net.setInput(blob)
+            out = self.net.forward()
+
+        emb = l2_normalize(l2_normalize(out[0]) + l2_normalize(out[1]))
 
         x1, y1 = max(0, fx), max(0, fy)
         x2, y2 = min(ww, fx + fw), min(wh, fy + fh)
@@ -358,7 +387,6 @@ def health():
 
 
 def sim_to_calibrated_distance(sim: float) -> float:
-    # Map SFace cosine similarity (match >= 0.42) onto [0.0, 0.24] expected by AttendanceConsensusService
     return round(float(np.clip((1.0 - sim) * 0.35, 0.01, 0.24)), 4)
 
 
@@ -377,7 +405,7 @@ def collect_face(req: ImageRequest):
         items = store.pending.setdefault(label, [])
         if len(items) in (0, 10, 25):
             matches = store.match_embedding(emb, exclude_label=label)
-            if matches and matches[0]["sim"] >= SFACE_DUP_SIM:
+            if matches and matches[0]["sim"] >= ARCFACE_DUP_SIM:
                 raise HTTPException(
                     status_code=409,
                     detail={
@@ -434,7 +462,7 @@ def train_subject(label: int, discard_on_duplicate: bool = True):
     best_dist = None
     if matches:
         top = matches[0]
-        if top["sim"] >= SFACE_DUP_SIM:
+        if top["sim"] >= ARCFACE_DUP_SIM:
             if discard_on_duplicate:
                 with store.lock:
                     store.pending.pop(label, None)
@@ -448,7 +476,7 @@ def train_subject(label: int, discard_on_duplicate: bool = True):
                     "matchedImages": len(filtered),
                 },
             )
-        if top["sim"] >= SFACE_REVIEW_SIM:
+        if top["sim"] >= ARCFACE_REVIEW_SIM:
             dup_status = "REVIEW"
             owner_label = top["label"]
             best_dist = round(1.0 - top["sim"], 4)
@@ -495,7 +523,7 @@ def recognize_face(req: RecognizeRequest):
     second_sim = matches[1]["sim"] if len(matches) > 1 else -1.0
     margin = top["sim"] - second_sim
 
-    if top["sim"] < SFACE_MATCH_SIM or (len(matches) > 1 and margin < SFACE_MARGIN and top["sim"] < 0.60):
+    if top["sim"] < ARCFACE_MATCH_SIM or (len(matches) > 1 and margin < ARCFACE_MARGIN and top["sim"] < 0.65):
         return {
             "recognized": False,
             "message": "Không nhận diện được khuôn mặt phù hợp.",
@@ -581,7 +609,7 @@ def scan_duplicates(req: ScanRequest):
             processed += 1
             matches = store.match_embedding(entry["centroid"], exclude_label=s["label"])
             for m in matches:
-                if m["sim"] < SFACE_REVIEW_SIM:
+                if m["sim"] < ARCFACE_REVIEW_SIM:
                     break
                 owner_rank = rank.get(m["label"])
                 if owner_rank is not None and owner_rank < rank[s["label"]]:
