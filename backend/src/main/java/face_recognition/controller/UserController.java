@@ -138,8 +138,8 @@ public class UserController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         try {
-            userService.delete(id);
-            return ResponseEntity.ok(Map.of("message", "Xóa thành công!"));
+            String message = userService.delete(id);
+            return ResponseEntity.ok(Map.of("message", message));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }

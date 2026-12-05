@@ -99,8 +99,8 @@ export default function UsersPage() {
         if (!ok) return;
 
         try {
-            await api.delete(`/users/${u.id}`);
-            toast.success(`Đã xóa tài khoản "${u.username}"`);
+            const res = await api.delete(`/users/${u.id}`);
+            toast.success(res.data?.message || `Đã xóa tài khoản "${u.username}"`);
             const newTotal = total - 1;
             const maxPage  = Math.max(0, Math.ceil(newTotal / PAGE_SIZE) - 1);
             const next     = Math.min(page, maxPage);

@@ -76,4 +76,24 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
                          @Param("activeStatus") EnrollmentStatus activeStatus,
                          @Param("leftStatus") EnrollmentStatus leftStatus,
                          @Param("leftAt") LocalDateTime leftAt);
+
+    @Query("select count(e) > 0 from ClassEnrollment e " +
+            "where e.subject.id = :subjectId and e.status = face_recognition.model.EnrollmentStatus.ACTIVE " +
+            "and e.classRoom.owner.id = :ownerId")
+    boolean existsActiveInOwnerClasses(@Param("subjectId") Long subjectId, @Param("ownerId") Long ownerId);
+
+    @Query("select count(e) > 0 from ClassEnrollment e " +
+            "where e.subject.id = :subjectId and e.status = face_recognition.model.EnrollmentStatus.ACTIVE " +
+            "and (e.classRoom.owner is null or e.classRoom.owner.id <> :ownerId)")
+    boolean existsActiveOutsideOwnerClasses(@Param("subjectId") Long subjectId, @Param("ownerId") Long ownerId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update ClassEnrollment e set e.status = :leftStatus, e.leftAt = :leftAt " +
+            "where e.subject.id = :subjectId and e.status = :activeStatus " +
+            "and e.classRoom.id in (select c.id from ClassRoom c where c.owner.id = :ownerId)")
+    int markActiveAsLeftForSubjectAndOwner(@Param("subjectId") Long subjectId,
+                                           @Param("ownerId") Long ownerId,
+                                           @Param("activeStatus") EnrollmentStatus activeStatus,
+                                           @Param("leftStatus") EnrollmentStatus leftStatus,
+                                           @Param("leftAt") LocalDateTime leftAt);
 }

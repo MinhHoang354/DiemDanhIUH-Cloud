@@ -1,6 +1,7 @@
 package face_recognition.specification;
 
 import face_recognition.model.Notification;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;
@@ -13,8 +14,21 @@ import java.util.List;
 public class NotificationSpecification {
 
     public Specification<Notification> withFilters(String search, String status) {
+        return withFilters(search, status, null, null);
+    }
+
+    public Specification<Notification> withFilters(String search, String status, String ownerUsername, Long ownerUserId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            if (ownerUserId != null && ownerUsername != null) {
+                var classJoin = root.join("classRoom", JoinType.LEFT);
+                var ownerJoin = classJoin.join("owner", JoinType.LEFT);
+                predicates.add(cb.or(
+                        cb.equal(cb.lower(root.get("createdBy")), ownerUsername.toLowerCase()),
+                        cb.equal(ownerJoin.get("id"), ownerUserId)
+                ));
+            }
 
             if (search != null && !search.isBlank()) {
                 String like = "%" + search.trim().toLowerCase() + "%";

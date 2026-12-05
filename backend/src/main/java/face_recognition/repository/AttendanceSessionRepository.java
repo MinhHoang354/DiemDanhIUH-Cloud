@@ -40,6 +40,13 @@ public interface AttendanceSessionRepository extends
             "order by s.classRoomNameSnapshot, s.classRoomCodeSnapshot")
     List<Object[]> findHistoryClassSnapshots();
 
+    @Query("select distinct s.classRoomIdSnapshot, s.classRoomCodeSnapshot, s.classRoomNameSnapshot " +
+            "from AttendanceSession s left join s.classRoom c " +
+            "where s.classRoomIdSnapshot is not null " +
+            "and (c.owner.id = :ownerId or (c is null and s.createdBy.id = :ownerId)) " +
+            "order by s.classRoomNameSnapshot, s.classRoomCodeSnapshot")
+    List<Object[]> findHistoryClassSnapshotsByOwnerId(@Param("ownerId") Long ownerId);
+
     @Modifying
     @Query(value = """
             UPDATE attendance_sessions

@@ -1,18 +1,19 @@
 package face_recognition.service;
 
-import face_recognition.dto.response.AttendanceHistoryStatsResponse;
-import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.request.AttendanceHistoryFilter;
 import face_recognition.dto.response.AttendanceHistoryResponse;
+import face_recognition.dto.response.AttendanceHistoryStatsResponse;
 import face_recognition.dto.response.HistoryClassOptionResponse;
+import face_recognition.dto.response.PagedResponse;
 import face_recognition.model.AttendanceRecord;
 import face_recognition.model.AttendanceSession;
+import face_recognition.model.EnrollmentStatus;
 import face_recognition.model.Subject;
+import face_recognition.model.User;
 import face_recognition.repository.AttendanceRecordRepository;
 import face_recognition.repository.AttendanceSessionRepository;
-import face_recognition.repository.SubjectRepository;
 import face_recognition.repository.ClassEnrollmentRepository;
-import face_recognition.model.EnrollmentStatus;
+import face_recognition.repository.SubjectRepository;
 import face_recognition.specification.AttendanceRecordSpecification;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
@@ -35,13 +36,18 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AttendanceService {
 
-    private final AttendanceRecordRepository  recordRepository;
+    private final AttendanceRecordRepository recordRepository;
     private final AttendanceSessionRepository sessionRepository;
-    private final SubjectRepository           subjectRepository;
-    private final ClassEnrollmentRepository   enrollmentRepository;
+    private final SubjectRepository subjectRepository;
+    private final ClassEnrollmentRepository enrollmentRepository;
+    private final TeacherScopeService scopeService;
 
     public List<HistoryClassOptionResponse> getHistoryClassOptions() {
-        return sessionRepository.findHistoryClassSnapshots().stream()
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        List<Object[]> rows = ownerId != null
+                ? sessionRepository.findHistoryClassSnapshotsByOwnerId(ownerId)
+                : sessionRepository.findHistoryClassSnapshots();
+        return rows.stream()
                 .map(row -> HistoryClassOptionResponse.builder()
                         .id(((Number) row[0]).longValue())
                         .code((String) row[1])
@@ -50,14 +56,14 @@ public class AttendanceService {
                 .toList();
     }
 
-
-
     public AttendanceHistoryStatsResponse getHistoryStats(AttendanceHistoryFilter filter) {
+        enforceHistoryFilterScope(filter);
         validateFilter(filter);
 
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
                 filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
-                filter.getSearch(), filter.getStatus()
+                filter.getSearch(), filter.getStatus(), ownerId
         );
 
         List<AttendanceRecord> records = recordRepository.findAll(spec);
@@ -92,6 +98,9 @@ public class AttendanceService {
     }
 
     public void cancelExcused(Long sessionId, Long subjectId) {
+        AttendanceSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
+        scopeService.requireOwnedSession(session);
         AttendanceRecord record = recordRepository.findBySessionIdAndSubjectId(sessionId, subjectId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bản ghi điểm danh!"));
 
@@ -109,8 +118,9 @@ public class AttendanceService {
     public void markExcused(Long sessionId, Long subjectId, String reason) {
         AttendanceSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
+        scopeService.requireOwnedSession(session);
         Subject subject = subjectRepository.findById(subjectId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy subject!"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên!"));
 
         AttendanceRecord record = recordRepository.findBySessionIdAndSubjectId(sessionId, subjectId)
                 .orElseGet(() -> AttendanceRecord.builder()
@@ -132,6 +142,7 @@ public class AttendanceService {
     public void markManual(Long sessionId, Long subjectId, String rawStatus, String note) {
         AttendanceSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
+        scopeService.requireOwnedSession(session);
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên!"));
 
@@ -167,7 +178,7 @@ public class AttendanceService {
         AttendanceSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh!"));
         Subject subject = subjectRepository.findById(subjectId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy subject!"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên!"));
         if (session.getClassRoom() == null || !enrollmentRepository.existsBySubject_IdAndClassRoom_IdAndStatus(
                 subjectId, session.getClassRoom().getId(), EnrollmentStatus.ACTIVE)) {
             throw new RuntimeException("Sinh viên không thuộc lớp của buổi điểm danh này!");
@@ -199,18 +210,16 @@ public class AttendanceService {
                 .build());
     }
 
-
-    // Có 2 chế độ độc lập:
-    //   - subjectId != null  -> xem riêng 1 sinh viên
-    //   - classId   != null (subjectId = null) -> xem gộp cả lớp
     public PagedResponse<AttendanceHistoryResponse> getHistory(
             AttendanceHistoryFilter filter, int page, int size) {
 
+        enforceHistoryFilterScope(filter);
         validateFilter(filter);
 
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
                 filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
-                filter.getSearch(), filter.getStatus()
+                filter.getSearch(), filter.getStatus(), ownerId
         );
 
         PageRequest pageable = PageRequest.of(page, size,
@@ -219,13 +228,15 @@ public class AttendanceService {
         Page<AttendanceRecord> result = recordRepository.findAll(spec, pageable);
         return PagedResponse.of(result, this::toDTO);
     }
-    
+
     public byte[] exportExcel(AttendanceHistoryFilter filter) throws IOException {
+        enforceHistoryFilterScope(filter);
         validateFilter(filter);
 
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(
                 filter.getSubjectId(), filter.getClassId(), filter.getMonth(), filter.getYear(),
-                filter.getSearch(), filter.getStatus()
+                filter.getSearch(), filter.getStatus(), ownerId
         );
 
         List<AttendanceRecord> records = recordRepository.findAll(spec,
@@ -237,9 +248,9 @@ public class AttendanceService {
             Sheet sheet = wb.createSheet("Lịch sử điểm danh");
 
             CellStyle headerStyle = buildHeaderStyle(wb);
-            CellStyle altStyle    = buildAltStyle(wb);
+            CellStyle altStyle = buildAltStyle(wb);
 
-            List<String>  cols   = new ArrayList<>(List.of("STT"));
+            List<String> cols = new ArrayList<>(List.of("STT"));
             List<Integer> widths = new ArrayList<>(List.of(2000));
             if (byClassMode) {
                 cols.add("Sinh viên");
@@ -263,9 +274,9 @@ public class AttendanceService {
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
             for (int i = 0; i < records.size(); i++) {
-                AttendanceRecord r   = records.get(i);
-                Row              row = sheet.createRow(i + 1);
-                CellStyle        bg  = (i % 2 == 1) ? altStyle : null;
+                AttendanceRecord r = records.get(i);
+                Row row = sheet.createRow(i + 1);
+                CellStyle bg = (i % 2 == 1) ? altStyle : null;
 
                 int col = 0;
                 setCell(row, col++, String.valueOf(i + 1), bg);
@@ -276,13 +287,13 @@ public class AttendanceService {
                             : "—";
                     setCell(row, col++, label, bg);
                 }
-                setCell(row, col++, r.getSession() != null ? r.getSession().getName()     : "—", bg);
+                setCell(row, col++, r.getSession() != null ? r.getSession().getName() : "—", bg);
                 setCell(row, col++, r.getSession() != null ? r.getSession().getLocation() : "—", bg);
                 setCell(row, col++, r.getSession() != null && r.getSession().getStartTime() != null ? r.getSession().getStartTime().format(fmt) : "—", bg);
                 setCell(row, col++, r.getCheckedAt() != null ? r.getCheckedAt().format(fmt) : "—", bg);
                 setCell(row, col++, statusLabel(r.getStatus()), bg);
                 setCell(row, col++, r.getConfidence() != null ? String.format("%.1f%%", r.getConfidence()) : "—", bg);
-                setCell(row, col,   r.getMethod() != null ? r.getMethod() : "—", bg);
+                setCell(row, col, r.getMethod() != null ? r.getMethod() : "—", bg);
             }
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -291,25 +302,33 @@ public class AttendanceService {
         }
     }
 
-    // ── map ──────────────────────────────────────────────────────────────────
+    private void enforceHistoryFilterScope(AttendanceHistoryFilter filter) {
+        User caller = scopeService.currentUserOrNull(null);
+        if (caller == null) return;
+        if (scopeService.isStudent(caller)) {
+            Subject mySubject = subjectRepository.findByLinkedUser_Id(caller.getId())
+                    .orElseThrow(() -> new RuntimeException("Tài khoản chưa liên kết với sinh viên!"));
+            filter.setSubjectId(mySubject.getId());
+        }
+    }
 
     private AttendanceHistoryResponse toDTO(AttendanceRecord r) {
         return AttendanceHistoryResponse.builder()
                 .id(r.getId())
                 .sessionId(r.getSession() != null ? r.getSession().getId() : null)
                 .subjectId(r.getSubject() != null ? r.getSubject().getId() : null)
-                .sessionName(     r.getSession() != null ? r.getSession().getName()     : null)
-                .sessionLocation( r.getSession() != null ? r.getSession().getLocation() : null)
-                .sessionStartTime(r.getSession() != null ? r.getSession().getStartTime(): null)
-                .sessionEndTime(  r.getSession() != null ? r.getSession().getEndTime()  : null)
-                .sessionStatus(   r.getSession() != null && r.getSession().getStatus() != null
+                .sessionName(r.getSession() != null ? r.getSession().getName() : null)
+                .sessionLocation(r.getSession() != null ? r.getSession().getLocation() : null)
+                .sessionStartTime(r.getSession() != null ? r.getSession().getStartTime() : null)
+                .sessionEndTime(r.getSession() != null ? r.getSession().getEndTime() : null)
+                .sessionStatus(r.getSession() != null && r.getSession().getStatus() != null
                         ? r.getSession().getStatus().name() : null)
                 .attendanceStatus(r.getStatus() != null ? r.getStatus().name() : null)
                 .checkedAt(r.getCheckedAt())
                 .confidence(r.getConfidence())
                 .method(r.getMethod())
                 .note(r.getNote())
-                .subjectFullName(   r.getSubject() != null ? r.getSubject().getFullName()    : null)
+                .subjectFullName(r.getSubject() != null ? r.getSubject().getFullName() : null)
                 .subjectStudentCode(r.getSubject() != null ? r.getSubject().getStudentCode() : null)
                 .classRoomName(r.getSession() != null
                         ? (r.getSession().getClassRoomNameSnapshot() != null
@@ -318,9 +337,6 @@ public class AttendanceService {
                         : null)
                 .build();
     }
-
-
-    // ── helpers ───────────────────────────────────────────────────────────────
 
     private void validateFilter(AttendanceHistoryFilter filter) {
         if (filter.getSubjectId() == null && filter.getClassId() == null) {

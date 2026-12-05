@@ -26,6 +26,7 @@ public class DashboardService {
 
     private final SubjectRepository subjectRepository;
     private final AttendanceRecordRepository recordRepository;
+    private final TeacherScopeService scopeService;
 
     private static final Map<DayOfWeek, String> DAY_LABELS = Map.of(
             DayOfWeek.MONDAY,    "T2",
@@ -38,22 +39,28 @@ public class DashboardService {
     );
 
     public DashboardOverviewResponse getOverview() {
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        long trainedSubjects = ownerId != null
+                ? subjectRepository.countTrainedByOwnerId(ownerId)
+                : subjectRepository.countTrained();
+
         return DashboardOverviewResponse.builder()
-                .trainedSubjects(subjectRepository.countTrained())
-                .weekly(buildWeekly())
-                .ratio(buildRatio())
-                .recent(buildRecent())
+                .trainedSubjects(trainedSubjects)
+                .weekly(buildWeekly(ownerId))
+                .ratio(buildRatio(ownerId))
+                .recent(buildRecent(ownerId))
                 .build();
     }
 
-    // ── Điểm danh 7 ngày của tuần hiện tại (Thứ 2 -> CN) ────────────────────
-    private List<WeeklyAttendanceItem> buildWeekly() {
-        LocalDate today     = LocalDate.now();
-        LocalDate monday    = today.with(DayOfWeek.MONDAY);
+    private List<WeeklyAttendanceItem> buildWeekly(Long ownerId) {
+        LocalDate today = LocalDate.now();
+        LocalDate monday = today.with(DayOfWeek.MONDAY);
         LocalDateTime start = monday.atStartOfDay();
-        LocalDateTime end   = monday.plusDays(7).atStartOfDay();
+        LocalDateTime end = monday.plusDays(7).atStartOfDay();
 
-        List<AttendanceRecord> records = recordRepository.findBySession_StartTimeBetween(start, end);
+        List<AttendanceRecord> records = ownerId != null
+                ? recordRepository.findBySessionStartTimeBetweenAndOwnerId(start, end, ownerId)
+                : recordRepository.findBySession_StartTimeBetween(start, end);
 
         List<WeeklyAttendanceItem> result = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
@@ -78,9 +85,10 @@ public class DashboardService {
         return result;
     }
 
-    // ── Tỷ lệ điểm danh tổng (toàn bộ dữ liệu) ──────────────────────────────
-    private AttendanceRatioResponse buildRatio() {
-        List<AttendanceRecord> records = recordRepository.findAll();
+    private AttendanceRatioResponse buildRatio(Long ownerId) {
+        List<AttendanceRecord> records = ownerId != null
+                ? recordRepository.findAllByOwnerId(ownerId)
+                : recordRepository.findAll();
 
         long present = 0, absent = 0, late = 0, excused = 0;
         for (AttendanceRecord r : records) {
@@ -102,11 +110,12 @@ public class DashboardService {
                 .build();
     }
 
-    // ── Các bản ghi điểm danh gần đây nhất toàn hệ thống ────────────────────
-    private List<RecentAttendanceItem> buildRecent() {
-        return recordRepository
-                .findAll(PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "checkedAt")))
-                .stream()
+    private List<RecentAttendanceItem> buildRecent(Long ownerId) {
+        List<AttendanceRecord> records = ownerId != null
+                ? recordRepository.findRecentByOwnerId(ownerId, PageRequest.of(0, 8))
+                : recordRepository.findAll(PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "checkedAt"))).getContent();
+
+        return records.stream()
                 .map(r -> RecentAttendanceItem.builder()
                         .subjectFullName(r.getSubject() != null ? r.getSubject().getFullName() : null)
                         .classRoomName(r.getSession() != null

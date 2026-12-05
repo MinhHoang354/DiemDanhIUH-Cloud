@@ -1,7 +1,11 @@
 package face_recognition.specification;
 
+import face_recognition.model.ClassEnrollment;
+import face_recognition.model.EnrollmentStatus;
 import face_recognition.model.Subject;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Subquery;
 import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
@@ -10,10 +14,14 @@ import org.springframework.util.StringUtils;
 public class SubjectSpecification {
 
     public Specification<Subject> filter(String search, Long classId) {
-        return filter(search, classId, null);
+        return filter(search, classId, null, null);
     }
 
     public Specification<Subject> filter(String search, Long classId, Boolean trained) {
+        return filter(search, classId, trained, null);
+    }
+
+    public Specification<Subject> filter(String search, Long classId, Boolean trained, Long ownerUserId) {
         return (root, query, cb) -> {
             Predicate predicate = cb.conjunction();
 
@@ -39,12 +47,33 @@ public class SubjectSpecification {
             }
 
             if (classId != null) {
-                var enrollment = root.join("enrollments");
-                predicate = cb.and(predicate,
-                        cb.equal(enrollment.get("classRoom").get("id"), classId),
-                        cb.equal(enrollment.get("status"), face_recognition.model.EnrollmentStatus.ACTIVE)
+                Subquery<Long> classSub = query.subquery(Long.class);
+                var eRoot = classSub.from(ClassEnrollment.class);
+                var classJoin = eRoot.join("classRoom");
+                Predicate enrollPred = cb.and(
+                        cb.equal(eRoot.get("subject").get("id"), root.get("id")),
+                        cb.equal(classJoin.get("id"), classId),
+                        cb.equal(eRoot.get("status"), EnrollmentStatus.ACTIVE)
                 );
-                query.distinct(true);
+                if (ownerUserId != null) {
+                    enrollPred = cb.and(enrollPred, cb.equal(classJoin.get("owner").get("id"), ownerUserId));
+                }
+                classSub.select(cb.literal(1L)).where(enrollPred);
+                predicate = cb.and(predicate, cb.exists(classSub));
+            } else if (ownerUserId != null) {
+                Subquery<Long> ownerEnrollSub = query.subquery(Long.class);
+                var eRoot = ownerEnrollSub.from(ClassEnrollment.class);
+                var classJoin = eRoot.join("classRoom");
+                ownerEnrollSub.select(cb.literal(1L)).where(
+                        cb.equal(eRoot.get("subject").get("id"), root.get("id")),
+                        cb.equal(eRoot.get("status"), EnrollmentStatus.ACTIVE),
+                        cb.equal(classJoin.get("owner").get("id"), ownerUserId)
+                );
+                var createdByJoin = root.join("createdBy", JoinType.LEFT);
+                predicate = cb.and(predicate, cb.or(
+                        cb.exists(ownerEnrollSub),
+                        cb.equal(createdByJoin.get("id"), ownerUserId)
+                ));
             }
 
             return predicate;

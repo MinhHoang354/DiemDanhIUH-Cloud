@@ -56,4 +56,4 @@ python:
   service:
     url: ${FACE_SERVICE_URL:http://localhost:8000}
     internal-key: ${FACE_SERVICE_INTERNAL_KEY:face-local-dev-key}
-    timeout-seconds: ${FACE_SERVICE_TIMEOUT_SECONDS:30}
+    timeout-seconds: ${FACE_SERVICE_TIMEOUT_SECONDS:55}

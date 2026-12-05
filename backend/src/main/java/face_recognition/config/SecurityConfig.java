@@ -59,8 +59,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/sessions/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/attendance/manual", "/api/attendance/excuse", "/api/attendance/cancel-excuse").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/attendance/history/classes", "/api/attendance/history/export").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/admin/notifications/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/notifications/**").permitAll()
+                        .requestMatchers("/api/debug/face/**").hasRole("ADMIN")
                         .requestMatchers("/api/subject-link/**").permitAll()
                         .requestMatchers("/api/password-reset/**").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
@@ -70,8 +69,7 @@ public class SecurityConfig {
                                 "/topic/**",        // STOMP topic
                                 "/queue/**",        // STOMP user queue
                                 "/user/**",         // STOMP user destination prefix
-                                "/app/**",           // STOMP app prefix
-                                "/api/debug/face/**"
+                                "/app/**"           // STOMP app prefix
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

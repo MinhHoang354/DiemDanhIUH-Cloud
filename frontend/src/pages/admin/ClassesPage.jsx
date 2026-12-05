@@ -159,7 +159,12 @@ export default function ClassesPage() {
         return () => { cancelled = true; clearTimeout(timer); };
     }, [candidateOpen, candidateQ, candidatePage, memberClass]);
 
-    const openAdd  = () => { setForm({ ...empty }); setEditId(null); setError(''); setModal(true); };
+    const openAdd  = () => {
+        const defaultTeacher = localStorage.getItem('fullName') || '';
+        const teacherVal = defaultTeacher && defaultTeacher.toLowerCase() !== 'admin' ? defaultTeacher : '';
+        setForm({ ...empty, teacher: teacherVal });
+        setEditId(null); setError(''); setModal(true);
+    };
     const openEdit = (c) => { setForm({ name:c.name||'', code:c.code||'', description:c.description||'', teacher:c.teacher||'', maxStudents:c.maxStudents||'' }); setEditId(c.id); setError(''); setModal(true); };
     const close    = () => { setModal(false); setError(''); };
 
@@ -518,7 +523,13 @@ const remove = async (c) => {
                                             </tr>
                                         );
                                     })}
-                                    {!candidateLoading && candidates.length === 0 && <tr><td colSpan={5} className="cp-empty">Không tìm thấy sinh viên phù hợp.</td></tr>}
+                                    {!candidateLoading && candidates.length === 0 && (
+                                        <tr><td colSpan={5} className="cp-empty">
+                                            {candidateQ.trim()
+                                                ? 'Không tìm thấy sinh viên phù hợp.'
+                                                : 'Nhập MSSV, họ tên hoặc username để tìm sinh viên thêm vào lớp.'}
+                                        </td></tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>

@@ -1,16 +1,16 @@
 package face_recognition.service;
 
-import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.request.ScheduleRequest;
+import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.response.ScheduleResponse;
 import face_recognition.model.AttendanceSession;
 import face_recognition.model.ClassRoom;
-import face_recognition.model.Schedule;
 import face_recognition.model.EnrollmentStatus;
+import face_recognition.model.Schedule;
 import face_recognition.model.Subject;
 import face_recognition.repository.AttendanceSessionRepository;
-import face_recognition.repository.ScheduleRepository;
 import face_recognition.repository.ClassEnrollmentRepository;
+import face_recognition.repository.ScheduleRepository;
 import face_recognition.repository.SubjectRepository;
 import face_recognition.specification.ScheduleSpecification;
 import jakarta.transaction.Transactional;
@@ -22,22 +22,24 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
-import java.util.List;
-import java.util.Set;
 import java.util.Comparator;
-import java.util.stream.Collectors;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ScheduleService {
 
-    private final ScheduleRepository          scheduleRepository;
+    private final ScheduleRepository scheduleRepository;
     private final AttendanceSessionRepository sessionRepository;
-    private final ClassRoomService            classRoomService;
-    private final ClassEnrollmentRepository   enrollmentRepository;
-    private final SubjectRepository           subjectRepository;
+    private final ClassRoomService classRoomService;
+    private final ClassEnrollmentRepository enrollmentRepository;
+    private final SubjectRepository subjectRepository;
+    private final TeacherScopeService scopeService;
 
     private static final Map<DayOfWeek, String> DAY_LABELS = Map.of(
             DayOfWeek.MONDAY,    "Thứ 2",
@@ -50,7 +52,8 @@ public class ScheduleService {
     );
 
     public PagedResponse<ScheduleResponse> getAll(String search, Long classId, int page, int size) {
-        Specification<Schedule> spec = ScheduleSpecification.filter(search, classId);
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        Specification<Schedule> spec = ScheduleSpecification.filter(search, classId, ownerId);
         PageRequest pageable = PageRequest.of(page, size, Sort.by("dayOfWeek", "startTime"));
         return PagedResponse.of(scheduleRepository.findAll(spec, pageable), this::toDTO);
     }
@@ -70,11 +73,16 @@ public class ScheduleService {
     }
 
     public ScheduleResponse getById(Long id) {
-        return toDTO(findById(id));
+        Schedule schedule = findById(id);
+        scopeService.requireOwnedSchedule(schedule);
+        return toDTO(schedule);
     }
 
     public ScheduleResponse create(ScheduleRequest request) {
         validate(request);
+        if (request.getClassRoomId() == null) {
+            throw new RuntimeException("Vui lòng chọn lớp học cho lịch học!");
+        }
         Schedule entity = toEntity(request);
         entity.setIsActive(true);
         return toDTO(scheduleRepository.save(entity));
@@ -83,6 +91,7 @@ public class ScheduleService {
     public ScheduleResponse update(Long id, ScheduleRequest request) {
         validate(request);
         Schedule existing = findById(id);
+        scopeService.requireOwnedSchedule(existing);
         updateEntity(existing, request);
         return toDTO(scheduleRepository.save(existing));
     }
@@ -90,35 +99,34 @@ public class ScheduleService {
     @Transactional
     public void delete(Long id) {
         Schedule schedule = findById(id);
+        scopeService.requireOwnedSchedule(schedule);
         schedule.setIsDeleted(true);
         scheduleRepository.save(schedule);
     }
 
     public ScheduleResponse toggleActive(Long id) {
         Schedule schedule = findById(id);
-        schedule.setIsActive(!schedule.getIsActive());
+        scopeService.requireOwnedSchedule(schedule);
+        schedule.setIsActive(!Boolean.TRUE.equals(schedule.getIsActive()));
         return toDTO(scheduleRepository.save(schedule));
     }
 
-    // ── Tự động sinh Session mỗi ngày lúc 00:01 ─────────────────────────────
-
     @Scheduled(cron = "0 1 0 * * *")
     public void generateSessionsForToday() {
-        LocalDate today    = LocalDate.now();
-        DayOfWeek today_dw = today.getDayOfWeek();
+        LocalDate today = LocalDate.now();
+        DayOfWeek todayDw = today.getDayOfWeek();
 
         List<Schedule> schedules = scheduleRepository
-                .findByIsActiveTrueAndDayOfWeek(today_dw);
+                .findByIsActiveTrueAndDayOfWeek(todayDw);
 
         for (Schedule s : schedules) {
             if (s.getValidFrom() != null && today.isBefore(s.getValidFrom())) continue;
-            if (s.getValidTo()   != null && today.isAfter(s.getValidTo()))    continue;
+            if (s.getValidTo() != null && today.isAfter(s.getValidTo())) continue;
 
             LocalDateTime start = LocalDateTime.of(today, s.getStartTime());
-            LocalDateTime end   = s.getEndTime() != null
+            LocalDateTime end = s.getEndTime() != null
                     ? LocalDateTime.of(today, s.getEndTime()) : null;
 
-            // Kiểm tra đã có session cho ngày hôm nay chưa
             boolean exists = sessionRepository.findAll().stream().anyMatch(ses ->
                     ses.getClassRoom() != null
                             && s.getClassRoom() != null
@@ -129,52 +137,70 @@ public class ScheduleService {
             );
 
             if (!exists) {
+                ClassRoom room = s.getClassRoom();
                 AttendanceSession session = AttendanceSession.builder()
                         .name(buildSessionName(s, today))
                         .location(s.getLocation())
                         .startTime(start)
                         .endTime(end)
-                        .classRoom(s.getClassRoom())
+                        .classRoom(room)
+                        .classRoomIdSnapshot(room != null ? room.getId() : null)
+                        .classRoomCodeSnapshot(room != null ? room.getCode() : null)
+                        .classRoomNameSnapshot(room != null ? room.getName() : null)
+                        .createdBy(room != null ? room.getOwner() : null)
                         .status(AttendanceSession.SessionStatus.PENDING)
                         .build();
                 sessionRepository.save(session);
                 log.info("Auto-generated session: {} for class {}", session.getName(),
-                        s.getClassRoom() != null ? s.getClassRoom().getName() : "N/A");
+                        room != null ? room.getName() : "N/A");
             }
         }
     }
 
-    // ── Thủ công generate cho 1 tuần tới ─────────────────────────────────────
-
     public int generateForNextDays(int days) {
         int count = 0;
         LocalDate today = LocalDate.now();
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
 
         for (int i = 0; i < days; i++) {
             LocalDate date = today.plusDays(i);
-            DayOfWeek dw   = date.getDayOfWeek();
+            DayOfWeek dw = date.getDayOfWeek();
 
             List<Schedule> schedules = scheduleRepository
                     .findByIsActiveTrueAndDayOfWeek(dw);
 
             for (Schedule s : schedules) {
+                if (ownerId != null) {
+                    if (s.getClassRoom() == null || s.getClassRoom().getOwner() == null
+                            || !Objects.equals(s.getClassRoom().getOwner().getId(), ownerId)) {
+                        continue;
+                    }
+                }
                 if (s.getValidFrom() != null && date.isBefore(s.getValidFrom())) continue;
-                if (s.getValidTo()   != null && date.isAfter(s.getValidTo()))    continue;
+                if (s.getValidTo() != null && date.isAfter(s.getValidTo())) continue;
 
                 String sessionName = buildSessionName(s, date);
                 boolean exists = sessionRepository.findAll().stream().anyMatch(ses ->
                         ses.getName().equals(sessionName)
+                                && ses.getClassRoom() != null
+                                && s.getClassRoom() != null
+                                && Objects.equals(ses.getClassRoom().getId(), s.getClassRoom().getId())
                                 && ses.getStartTime() != null
                                 && ses.getStartTime().toLocalDate().equals(date)
                 );
 
                 if (!exists) {
+                    ClassRoom room = s.getClassRoom();
                     sessionRepository.save(AttendanceSession.builder()
                             .name(sessionName)
                             .location(s.getLocation())
                             .startTime(LocalDateTime.of(date, s.getStartTime()))
                             .endTime(s.getEndTime() != null ? LocalDateTime.of(date, s.getEndTime()) : null)
-                            .classRoom(s.getClassRoom())
+                            .classRoom(room)
+                            .classRoomIdSnapshot(room != null ? room.getId() : null)
+                            .classRoomCodeSnapshot(room != null ? room.getCode() : null)
+                            .classRoomNameSnapshot(room != null ? room.getName() : null)
+                            .createdBy(room != null ? room.getOwner() : null)
                             .status(AttendanceSession.SessionStatus.PENDING)
                             .build());
                     count++;
@@ -183,8 +209,6 @@ public class ScheduleService {
         }
         return count;
     }
-
-    // ── map ──────────────────────────────────────────────────────────────────
 
     private ScheduleResponse toDTO(Schedule s) {
         return ScheduleResponse.builder()
@@ -219,7 +243,7 @@ public class ScheduleService {
         s.setValidTo(req.getValidTo());
         if (req.getIsActive() != null) s.setIsActive(req.getIsActive());
         if (req.getClassRoomId() != null) {
-            s.setClassRoom(classRoomService.findById(req.getClassRoomId()));
+            s.setClassRoom(classRoomService.findOwnedById(req.getClassRoomId()));
         }
     }
 

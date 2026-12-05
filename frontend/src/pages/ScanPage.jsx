@@ -249,7 +249,7 @@ async function loadAttendanceStats() {
         if (data.recognized) {
             const loggedInUsername = localStorage.getItem('username');
 
-            if (data.username && data.username !== loggedInUsername) {
+            if (role !== 'ADMIN' && data.username && data.username.toLowerCase() !== (loggedInUsername || '').toLowerCase()) {
                 lastFoundRef.current = false;
                 setResult(null);
                 setStatus('Khuôn mặt không khớp với tài khoản đang đăng nhập!');

@@ -32,8 +32,12 @@ public class ClassRoomController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ClassRoomResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(classRoomService.getById(id));
+    public ResponseEntity<?> getById(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(classRoomService.getById(id));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     @PostMapping

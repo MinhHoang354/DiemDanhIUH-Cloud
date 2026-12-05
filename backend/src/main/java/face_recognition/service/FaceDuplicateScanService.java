@@ -3,14 +3,15 @@ package face_recognition.service;
 import face_recognition.dto.response.FaceScanStatusResponse;
 import face_recognition.model.Subject;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 @RequiredArgsConstructor
@@ -18,44 +19,77 @@ public class FaceDuplicateScanService {
     private final PythonFaceService pythonFaceService;
     private final SubjectService subjectService;
     private final FaceDuplicateAlertService alertService;
+    private final TeacherScopeService scopeService;
 
-    private final AtomicBoolean running = new AtomicBoolean(false);
-    private final AtomicReference<FaceScanStatusResponse> status =
-            new AtomicReference<>(FaceScanStatusResponse.idle());
+    private final ConcurrentHashMap<String, AtomicBoolean> runningByUser = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, FaceScanStatusResponse> statusByUser = new ConcurrentHashMap<>();
 
     public FaceScanStatusResponse startScan() {
-        if (!running.compareAndSet(false, true)) {
-            return status.get();
+        return startScan(null);
+    }
+
+    public FaceScanStatusResponse startScan(Authentication auth) {
+        String key = scopeKey(auth);
+        Long ownerId = scopeService.scopedOwnerIdOrNull(auth);
+
+        List<Subject> trainedSubjects = subjectService.findAllScoped(ownerId).stream()
+                .filter(subject -> subject.getFaceLabel() != null && Boolean.TRUE.equals(subject.getIsTrained()))
+                .toList();
+
+        if (trainedSubjects.size() < 2) {
+            FaceScanStatusResponse done = new FaceScanStatusResponse(
+                    "COMPLETED",
+                    trainedSubjects.size(),
+                    trainedSubjects.size(),
+                    0,
+                    trainedSubjects.isEmpty()
+                            ? "Chưa có sinh viên nào đăng ký khuôn mặt trong phạm vi quản lý của bạn."
+                            : "Hiện chỉ có 1 sinh viên đã đăng ký khuôn mặt, không có trùng lặp."
+            );
+            statusByUser.put(key, done);
+            return done;
         }
 
-        List<Subject> subjects = subjectService.findAll().stream()
-                .filter(subject -> subject.getFaceLabel() != null)
-                .toList();
-        status.set(new FaceScanStatusResponse(
-                "RUNNING", 0, subjects.size(), 0, "Đang quét khuôn mặt trùng..."));
+        AtomicBoolean running = runningByUser.computeIfAbsent(key, ignored -> new AtomicBoolean(false));
+        if (!running.compareAndSet(false, true)) {
+            return statusByUser.getOrDefault(key, FaceScanStatusResponse.idle());
+        }
 
-        CompletableFuture.runAsync(() -> runScan(subjects));
-        return status.get();
+        FaceScanStatusResponse starting = new FaceScanStatusResponse(
+                "RUNNING", 0, trainedSubjects.size(), 0, "Đang quét khuôn mặt trùng...");
+        statusByUser.put(key, starting);
+
+        CompletableFuture.runAsync(() -> runScan(key, running, trainedSubjects));
+        return starting;
     }
 
     public FaceScanStatusResponse getStatus() {
-        return status.get();
+        return getStatus(null);
     }
 
-    private void runScan(List<Subject> subjects) {
+    public FaceScanStatusResponse getStatus(Authentication auth) {
+        return statusByUser.getOrDefault(scopeKey(auth), FaceScanStatusResponse.idle());
+    }
+
+    private String scopeKey(Authentication auth) {
+        Authentication effective = scopeService.resolveAuth(auth);
+        return (effective != null && effective.getName() != null) ? effective.getName().toLowerCase() : "global";
+    }
+
+    private void runScan(String key, AtomicBoolean running, List<Subject> subjects) {
         try {
             List<Map<String, Object>> payload = subjects.stream()
                     .map(subject -> Map.<String, Object>of(
                             "id", subject.getId(),
                             "label", subject.getFaceLabel(),
-                            "createdAt", subject.getCreatedAt().toString()
+                            "createdAt", subject.getCreatedAt() != null ? subject.getCreatedAt().toString() : ""
                     ))
                     .toList();
             PythonFaceService.DuplicateScanResult result = pythonFaceService.scanDuplicates(payload);
             if (result != null && "RUNNING".equals(result.status())) {
-                status.set(new FaceScanStatusResponse(
+                statusByUser.put(key, new FaceScanStatusResponse(
                         "FAILED", 0, subjects.size(), 0,
-                        "Python service đang thực hiện một lượt quét khác. Vui lòng thử lại."));
+                        "Dịch vụ nhận diện đang thực hiện một lượt quét khác. Vui lòng thử lại."));
                 return;
             }
             int pairCount = 0;
@@ -74,11 +108,13 @@ public class FaceDuplicateScanService {
                 }
             }
             int processed = result == null || result.processed() == null ? 0 : result.processed();
-            status.set(new FaceScanStatusResponse(
+            statusByUser.put(key, new FaceScanStatusResponse(
                     "COMPLETED", processed, subjects.size(), pairCount,
-                    "Đã quét xong, phát hiện " + pairCount + " cặp cần kiểm tra."));
+                    pairCount > 0
+                            ? "Đã quét xong, phát hiện " + pairCount + " cặp cần kiểm tra."
+                            : "Đã quét xong (" + processed + "/" + subjects.size() + " sinh viên), không phát hiện trùng lặp."));
         } catch (Exception error) {
-            status.set(new FaceScanStatusResponse(
+            statusByUser.put(key, new FaceScanStatusResponse(
                     "FAILED", 0, subjects.size(), 0,
                     "Không thể quét khuôn mặt trùng. Vui lòng thử lại."));
         } finally {

@@ -28,6 +28,9 @@ public interface ClassRoomRepository extends
 
     Optional<ClassRoom> findByCodeIgnoreCase(String code);
 
+    @Query("select c.id from ClassRoom c where c.owner.id = :ownerId")
+    java.util.List<Long> findIdsByOwnerId(@Param("ownerId") Long ownerId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ClassRoom c where c.id = :id")
     Optional<ClassRoom> findByIdForUpdate(@Param("id") Long id);

@@ -255,8 +255,8 @@ export default function SubjectsPage() {
     if (!ok) return;
 
     try {
-        await api.delete(`/subjects/${s.id}`);
-        toast.success(`Đã xóa sinh viên ${s.fullName}`);
+        const res = await api.delete(`/subjects/${s.id}`);
+        toast.success(res.data?.message || `Đã xóa sinh viên ${s.fullName}`);
         const newTotal = total - 1;
         const maxPage  = Math.max(0, Math.ceil(newTotal / PAGE_SIZE) - 1);
         const nextPage = Math.min(page, maxPage);
@@ -365,7 +365,9 @@ export default function SubjectsPage() {
                         ))}
                         {!loading && items.length === 0 && (
                             <tr><td colSpan={9} className="ap-empty">
-                                {search || classId ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có sinh viên nào'}
+                                {search || classId || trainedFilter
+                                    ? 'Không tìm thấy kết quả phù hợp'
+                                    : 'Chưa có sinh viên nào trong các lớp của bạn. Hãy tạo lớp học và chia sẻ mã tham gia (hoặc thêm sinh viên vào lớp).'}
                             </td></tr>
                         )}
                     </tbody>

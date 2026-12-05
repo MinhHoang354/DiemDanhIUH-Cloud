@@ -2,4 +2,6 @@
 *.pyc
 .DS_Store
 .test_models/
-
+backend/target/
+frontend/build/
+frontend/node_modules/

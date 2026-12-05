@@ -24,9 +24,13 @@ public class NotificationAdminController {
     }
 
     @PatchMapping("/{id}/status")
-    public NotificationAdminResponse updateStatus(@PathVariable Long id,
-                                                  @RequestBody UpdateNotificationStatusRequest req) {
-        return notificationAdminService.updateStatus(id, req.getIsActive());
+    public org.springframework.http.ResponseEntity<?> updateStatus(@PathVariable Long id,
+                                                                   @RequestBody UpdateNotificationStatusRequest req) {
+        try {
+            return org.springframework.http.ResponseEntity.ok(notificationAdminService.updateStatus(id, req.getIsActive()));
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @GetMapping
@@ -39,15 +43,24 @@ public class NotificationAdminController {
     }
 
     @PostMapping
-    public NotificationAdminResponse create(@RequestBody CreateNotificationRequest req,
-                                            Authentication authentication) {
-        String createdBy = authentication != null ? authentication.getName() : "ADMIN";
-        return notificationAdminService.createAndSend(req, createdBy);
+    public org.springframework.http.ResponseEntity<?> create(@RequestBody CreateNotificationRequest req,
+                                                             Authentication authentication) {
+        try {
+            String createdBy = authentication != null ? authentication.getName() : "ADMIN";
+            return org.springframework.http.ResponseEntity.ok(notificationAdminService.createAndSend(req, createdBy));
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
-        notificationAdminService.deleteNotification(id);
+    public org.springframework.http.ResponseEntity<?> delete(@PathVariable Long id) {
+        try {
+            notificationAdminService.deleteNotification(id);
+            return org.springframework.http.ResponseEntity.ok(java.util.Map.of("message", "Đã xóa thông báo."));
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @GetMapping("/warned-students")

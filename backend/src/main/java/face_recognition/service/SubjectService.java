@@ -1,22 +1,21 @@
 package face_recognition.service;
 
-import face_recognition.dto.request.SubjectRequest;
 import face_recognition.dto.request.SubjectProfileRequest;
+import face_recognition.dto.request.SubjectRequest;
 import face_recognition.dto.response.PagedResponse;
-import face_recognition.dto.response.SubjectResponse;
 import face_recognition.dto.response.StudentClassResponse;
-
+import face_recognition.dto.response.SubjectResponse;
 import face_recognition.model.ClassEnrollment;
 import face_recognition.model.EnrollmentStatus;
 import face_recognition.model.RecognitionLog;
 import face_recognition.model.Subject;
 import face_recognition.model.User;
+import face_recognition.repository.ClassEnrollmentRepository;
 import face_recognition.repository.RecognitionLogRepository;
 import face_recognition.repository.SubjectRepository;
 import face_recognition.repository.UserRepository;
-import face_recognition.repository.ClassEnrollmentRepository;
-import face_recognition.validation.UsernamePolicy;
 import face_recognition.specification.SubjectSpecification;
+import face_recognition.validation.UsernamePolicy;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -32,6 +31,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,11 +39,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SubjectService {
 
-    private final SubjectRepository       subjectRepository;
+    private final SubjectRepository subjectRepository;
     private final UserRepository userRepository;
     private final RecognitionLogRepository logRepository;
     private final ClassEnrollmentRepository enrollmentRepository;
     private final UsernamePolicy usernamePolicy;
+    private final TeacherScopeService scopeService;
 
     private static final String AVATAR_DIR = "./avatars_db/";
     private static final Set<String> ALLOWED_AVATAR_TYPES =
@@ -69,19 +70,17 @@ public class SubjectService {
         Path dir = Paths.get(AVATAR_DIR);
         Files.createDirectories(dir);
 
-        // xóa ảnh cũ nếu có, tránh rác file
         deletePhysicalAvatar(subject.getAvatarPath());
 
         String ext = extractExtension(file.getOriginalFilename());
-        // tên file duy nhất: subjectId + UUID -> không bao giờ trùng
         String filename = "subject_" + id + "_" + UUID.randomUUID() + ext;
         Path target = dir.resolve(filename);
         file.transferTo(target);
 
-        subject.setAvatarPath(filename); // chỉ lưu tên file, không lưu cả path tuyệt đối
+        subject.setAvatarPath(filename);
         subjectRepository.save(subject);
 
-        return toDTO(subject);
+        return toDTO(subject, scopeService.scopedOwnerIdOrNull());
     }
 
     public void deleteAvatar(Long id) {
@@ -96,7 +95,6 @@ public class SubjectService {
         try {
             Files.deleteIfExists(Paths.get(AVATAR_DIR).resolve(avatarFilename));
         } catch (IOException ignored) {
-            // không throw để không chặn luồng chính (vd upload avatar mới)
         }
     }
 
@@ -117,36 +115,44 @@ public class SubjectService {
                 .orElse(null);
     }
 
-
     public void markTrained(Long subjectId) {
         Subject subject = findById(subjectId);
         subject.setIsTrained(true);
         subjectRepository.save(subject);
     }
 
-    public List<Subject> findAll(){
-    return  subjectRepository.findAll();
+    public List<Subject> findAll() {
+        return subjectRepository.findAll();
     }
 
+    public List<Subject> findAllScoped(Long ownerUserId) {
+        if (ownerUserId == null) {
+            return subjectRepository.findAll();
+        }
+        return subjectRepository.findAllScopedByOwnerId(ownerUserId);
+    }
 
     public PagedResponse<SubjectResponse> getAll(String search, Long classId, int page, int size) {
         return getAll(search, classId, null, page, size);
     }
 
     public PagedResponse<SubjectResponse> getAll(String search, Long classId, Boolean trained, int page, int size) {
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Specification<Subject> spec = SubjectSpecification.filter(search, classId, trained);
+        Specification<Subject> spec = SubjectSpecification.filter(search, classId, trained, ownerId);
         Page<Subject> result = subjectRepository.findAll(spec, pageable);
-        return PagedResponse.of(result, this::toDTO);
+        return PagedResponse.of(result, entity -> toDTO(entity, ownerId));
     }
 
     public SubjectResponse getById(Long id) {
-        return toDTO(findById(id));
+        Subject subject = findById(id);
+        scopeService.requireManageableSubject(subject);
+        return toDTO(subject, scopeService.scopedOwnerIdOrNull());
     }
 
     public Subject findById(Long id) {
         return subjectRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy subject id: " + id));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên id: " + id));
     }
 
     public Subject getByFaceLabel(Integer label) {
@@ -163,27 +169,32 @@ public class SubjectService {
     }
 
     public SubjectResponse create(SubjectRequest request) {
-        validate(request);
+        validate(request, null);
         Subject entity = toEntity(request);
+        User currentUser = scopeService.currentUserOrNull(null);
+        if (currentUser != null && scopeService.isLecturer(currentUser)) {
+            entity.setCreatedBy(currentUser);
+        }
         Integer maxLabel = subjectRepository.findMaxFaceLabelIncludingDeleted();
         int nextLabel = (maxLabel == null) ? 1 : maxLabel + 1;
         entity.setFaceLabel(nextLabel);
         entity.setFaceImagesPath("./faces_db/subject_" + nextLabel + "/");
         entity.setIsTrained(false);
-        return toDTO(subjectRepository.save(entity));
+        return toDTO(subjectRepository.save(entity), scopeService.scopedOwnerIdOrNull());
     }
 
     @Transactional
     public SubjectResponse update(Long id, SubjectRequest request) {
-        validate(request);
         Subject existing = findById(id);
+        scopeService.requireManageableSubject(existing);
+        validate(request, id);
         updateEntity(existing, request);
         Subject saved = subjectRepository.save(existing);
         User linked = saved.getLinkedUser();
         if (linked != null) {
             if (request.getLinkedUsername() != null && !request.getLinkedUsername().isBlank()) {
                 String nextUsername = usernamePolicy.normalizeAndValidate(request.getLinkedUsername());
-                if (!nextUsername.equals(linked.getUsername()) && userRepository.existsByUsername(nextUsername))
+                if (!nextUsername.equals(linked.getUsername()) && userRepository.existsByUsernameIgnoreCase(nextUsername))
                     throw new RuntimeException("Tên đăng nhập đã tồn tại!");
                 linked.setUsername(nextUsername);
             }
@@ -191,7 +202,7 @@ public class SubjectService {
             linked.setEmail(saved.getEmail());
             userRepository.save(linked);
         }
-        return toDTO(saved);
+        return toDTO(saved, scopeService.scopedOwnerIdOrNull());
     }
 
     public SubjectResponse updateOwnProfile(String username, SubjectProfileRequest request) {
@@ -213,13 +224,28 @@ public class SubjectService {
         subject.setIsTrained(false);
         subject.setIsDeleted(true);
         subject.setFaceLabel(null);
+        if (subject.getStudentCode() != null && !subject.getStudentCode().contains("_del_")) {
+            subject.setStudentCode(subject.getStudentCode() + "_del_" + subject.getId());
+        }
         subjectRepository.save(subject);
 
         User linkedUser = subject.getLinkedUser();
         if (linkedUser != null) {
-            linkedUser.setIsDeleted(true);
-            linkedUser.setIsLocked(true);
+            releaseDeletedUserUniqueFields(linkedUser);
             userRepository.save(linkedUser);
+        }
+    }
+
+    public void releaseDeletedUserUniqueFields(User user) {
+        user.setIsDeleted(true);
+        user.setIsLocked(true);
+        user.setEmail(null);
+        user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1L);
+        String suffix = "_del_" + user.getId();
+        String base = user.getUsername() == null ? "user" : user.getUsername();
+        if (!base.contains("_del_")) {
+            int maxBase = Math.max(1, 50 - suffix.length());
+            user.setUsername((base.length() > maxBase ? base.substring(0, maxBase) : base) + suffix);
         }
     }
 
@@ -238,9 +264,20 @@ public class SubjectService {
         logRepository.save(log);
     }
 
-    // ── map ──────────────────────────────────────────────
-
     public SubjectResponse toDTO(Subject entity) {
+        return toDTO(entity, null);
+    }
+
+    public SubjectResponse toDTO(Subject entity, Long ownerUserId) {
+        List<ClassEnrollment> enrollments = enrollmentRepository.findBySubject_IdAndStatus(
+                entity.getId(), EnrollmentStatus.ACTIVE);
+        if (ownerUserId != null) {
+            enrollments = enrollments.stream()
+                    .filter(e -> e.getClassRoom() != null
+                            && e.getClassRoom().getOwner() != null
+                            && Objects.equals(e.getClassRoom().getOwner().getId(), ownerUserId))
+                    .toList();
+        }
         return SubjectResponse.builder()
                 .id(entity.getId())
                 .fullName(entity.getFullName())
@@ -256,7 +293,7 @@ public class SubjectService {
                 .classRoomId(null)
                 .classRoomName(null)
                 .classRoomCode(null)
-                .activeClasses(enrollmentRepository.findBySubject_IdAndStatus(entity.getId(), EnrollmentStatus.ACTIVE).stream()
+                .activeClasses(enrollments.stream()
                         .map(e -> StudentClassResponse.builder()
                                 .enrollmentId(e.getId())
                                 .classId(e.getClassRoom().getId())
@@ -296,10 +333,15 @@ public class SubjectService {
         entity.setNotes(blankToNull(request.getNotes()));
     }
 
-    private void validate(SubjectRequest r) {
+    private void validate(SubjectRequest r, Long excludeId) {
         if (r.getFullName() == null || r.getFullName().isBlank()) throw new RuntimeException("Họ tên không được để trống!");
         if (!r.getFullName().trim().matches("^[\\p{L}]+(?: +[\\p{L}]+)*$")) throw new RuntimeException("Họ và tên chỉ được chứa chữ và khoảng trắng.");
         if (r.getStudentCode() == null || !r.getStudentCode().trim().matches("^\\d{8}$")) throw new RuntimeException("Mã sinh viên phải gồm đúng 8 chữ số!");
+        String code = r.getStudentCode().trim();
+        boolean duplicateCode = excludeId == null
+                ? subjectRepository.existsByStudentCode(code)
+                : subjectRepository.existsByStudentCodeAndIdNot(code, excludeId);
+        if (duplicateCode) throw new RuntimeException("Mã số sinh viên này đã tồn tại trong hệ thống!");
         if (r.getPhone() != null && !r.getPhone().isBlank() && !r.getPhone().matches("^[0-9]+$")) throw new RuntimeException("SĐT không hợp lệ!");
         if (r.getEmail() != null && !r.getEmail().isBlank() && !r.getEmail().matches("^[A-Za-z0-9+_.-]+@(.+)$")) throw new RuntimeException("Email không hợp lệ!");
     }
@@ -307,5 +349,4 @@ public class SubjectService {
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
-
 }

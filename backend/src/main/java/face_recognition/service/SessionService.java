@@ -29,6 +29,7 @@ public class SessionService {
     private final UserRepository userRepository;
     private final SubjectRepository subjectRepository;
     private final ClassEnrollmentRepository enrollmentRepository;
+    private final TeacherScopeService scopeService;
     private static final int MAX_SESSIONS = 20;
 
     @Scheduled(fixedDelay = 120_000L, initialDelay = 60_000L)
@@ -46,7 +47,15 @@ public class SessionService {
     @Transactional
     public int closeExpiredSessions() {
         LocalDateTime now = LocalDateTime.now();
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         List<AttendanceSession> expired = sessionRepository.findByStatusAndEndTimeBefore(SessionStatus.OPEN, now);
+        if (ownerId != null) {
+            expired = expired.stream()
+                    .filter(s -> s.getClassRoom() != null
+                            && s.getClassRoom().getOwner() != null
+                            && Objects.equals(s.getClassRoom().getOwner().getId(), ownerId))
+                    .toList();
+        }
         for (AttendanceSession session : expired) {
             session.setStatus(SessionStatus.CLOSED);
             markAbsentForUncheckedSubjects(sessionRepository.save(session));
@@ -55,7 +64,15 @@ public class SessionService {
     }
 
     public int backfillAbsentForClosedSessions() {
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
         List<AttendanceSession> closed = sessionRepository.findByStatus(SessionStatus.CLOSED);
+        if (ownerId != null) {
+            closed = closed.stream()
+                    .filter(s -> s.getClassRoom() != null
+                            && s.getClassRoom().getOwner() != null
+                            && Objects.equals(s.getClassRoom().getOwner().getId(), ownerId))
+                    .toList();
+        }
         closed.forEach(this::markAbsentForUncheckedSubjects);
         return closed.size();
     }
@@ -75,7 +92,7 @@ public class SessionService {
         List<Long> ids = sessions.stream().map(AttendanceSession::getId).toList();
         Map<Long, AttendanceRecord.AttendanceStatus> statusMap = recordRepository
                 .findBySubject_IdAndSession_IdIn(subject.getId(), ids).stream()
-                .collect(Collectors.toMap(r -> r.getSession().getId(), AttendanceRecord::getStatus, (a,b)->b));
+                .collect(Collectors.toMap(r -> r.getSession().getId(), AttendanceRecord::getStatus, (a, b) -> b));
         List<AttendanceRecordItem> recent = new ArrayList<>();
         for (AttendanceSession session : sessions) {
             AttendanceRecord.AttendanceStatus status = statusMap.get(session.getId());
@@ -95,6 +112,8 @@ public class SessionService {
     }
 
     public List<SessionResponse> getActiveSessions(Long classRoomId) {
+        ClassRoom room = classRoomService.findById(classRoomId);
+        scopeService.requireOwnedClass(room);
         LocalDateTime now = LocalDateTime.now();
         return sessionRepository.findByStatus(SessionStatus.OPEN).stream()
                 .filter(s -> s.getClassRoom() != null && Objects.equals(s.getClassRoom().getId(), classRoomId))
@@ -138,6 +157,7 @@ public class SessionService {
     @Transactional(readOnly = true)
     public SessionRosterResponse getSessionRoster(Long sessionId, String search, String statusFilter, int page, int size) {
         AttendanceSession session = findById(sessionId);
+        scopeService.requireOwnedSession(session);
         Long classId = session.getClassRoom() != null
                 ? session.getClassRoom().getId()
                 : session.getClassRoomIdSnapshot();
@@ -262,55 +282,80 @@ public class SessionService {
     }
 
     public PagedResponse<SessionResponse> getAll(String search, String status, Long classId, int page, int size) {
-        Specification<AttendanceSession> spec = SessionSpecification.filter(search, status, classId);
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        Specification<AttendanceSession> spec = SessionSpecification.filter(search, status, classId, ownerId);
         Page<AttendanceSession> result = sessionRepository.findAll(spec, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
         return PagedResponse.of(result, this::toDTO);
     }
 
-    public SessionResponse getById(Long id) { return toDTO(findById(id)); }
-    public List<AttendanceSession> getOpenSessions() { return sessionRepository.findByStatus(SessionStatus.OPEN); }
+    public SessionResponse getById(Long id) {
+        AttendanceSession session = findById(id);
+        scopeService.requireOwnedSession(session);
+        return toDTO(session);
+    }
+
+    public List<AttendanceSession> getOpenSessions() {
+        return sessionRepository.findByStatus(SessionStatus.OPEN);
+    }
 
     public SessionResponse create(SessionRequest request, Authentication auth) {
         validate(request);
-        AttendanceSession entity = toEntity(request);
+        ClassRoom room = classRoomService.findOwnedById(request.getClassRoomId());
+        AttendanceSession entity = toEntity(request, room);
         if (Boolean.TRUE.equals(request.getOpenImmediately())) {
             entity.setStatus(SessionStatus.OPEN);
         }
-        if (auth != null) userRepository.findByUsername(auth.getName()).ifPresent(entity::setCreatedBy);
+        User creator = scopeService.currentUserOrNull(auth);
+        if (creator != null) {
+            entity.setCreatedBy(creator);
+        } else if (auth != null) {
+            userRepository.findByUsername(auth.getName()).ifPresent(entity::setCreatedBy);
+        }
         return toDTO(sessionRepository.save(entity));
     }
 
     public SessionResponse update(Long id, SessionRequest request) {
-        validate(request); AttendanceSession existing=findById(id);
-        if (existing.getStatus()==SessionStatus.CLOSED) throw new RuntimeException("Không thể sửa buổi đã đóng!");
-        existing.setName(request.getName()); existing.setLocation(request.getLocation());
-        existing.setStartTime(request.getStartTime()); existing.setEndTime(request.getEndTime());
-        if (request.getClassRoomId()!=null) existing.setClassRoom(classRoomService.findById(request.getClassRoomId()));
+        validate(request);
+        AttendanceSession existing = findById(id);
+        scopeService.requireOwnedSession(existing);
+        if (existing.getStatus() == SessionStatus.CLOSED) throw new RuntimeException("Không thể sửa buổi đã đóng!");
+        existing.setName(request.getName());
+        existing.setLocation(request.getLocation());
+        existing.setStartTime(request.getStartTime());
+        existing.setEndTime(request.getEndTime());
+        if (request.getClassRoomId() != null) {
+            existing.setClassRoom(classRoomService.findOwnedById(request.getClassRoomId()));
+        }
         syncClassSnapshot(existing);
         return toDTO(sessionRepository.save(existing));
     }
 
     public SessionResponse open(Long id) {
-        AttendanceSession session=findById(id);
+        AttendanceSession session = findById(id);
+        scopeService.requireOwnedSession(session);
         if (session.getStatus() == SessionStatus.OPEN) throw new RuntimeException("Buổi điểm danh đã được mở!");
-        if (session.getStatus()==SessionStatus.CLOSED) throw new RuntimeException("Buổi điểm danh đã đóng, không thể mở lại!");
+        if (session.getStatus() == SessionStatus.CLOSED) throw new RuntimeException("Buổi điểm danh đã đóng, không thể mở lại!");
         LocalDateTime now = LocalDateTime.now();
         if (session.getEndTime() != null && session.getEndTime().isBefore(now)) {
             throw new RuntimeException("Buổi điểm danh đã quá thời gian kết thúc, vui lòng cập nhật lại thời gian trước khi mở!");
         }
-        session.setStatus(SessionStatus.OPEN); return toDTO(sessionRepository.save(session));
+        session.setStatus(SessionStatus.OPEN);
+        return toDTO(sessionRepository.save(session));
     }
 
     @Transactional
     public SessionResponse close(Long id) {
-        AttendanceSession session=findById(id);
-        if (session.getStatus()==SessionStatus.CLOSED) throw new RuntimeException("Buổi điểm danh đã đóng!");
-        session.setStatus(SessionStatus.CLOSED); AttendanceSession saved=sessionRepository.save(session);
-        markAbsentForUncheckedSubjects(saved); return toDTO(saved);
+        AttendanceSession session = findById(id);
+        scopeService.requireOwnedSession(session);
+        if (session.getStatus() == SessionStatus.CLOSED) throw new RuntimeException("Buổi điểm danh đã đóng!");
+        session.setStatus(SessionStatus.CLOSED);
+        AttendanceSession saved = sessionRepository.save(session);
+        markAbsentForUncheckedSubjects(saved);
+        return toDTO(saved);
     }
 
     private void markAbsentForUncheckedSubjects(AttendanceSession session) {
-        if (session.getClassRoom()==null) return;
+        if (session.getClassRoom() == null) return;
         Long classId = session.getClassRoom().getId();
         Map<Long, Subject> subjectMap = new LinkedHashMap<>();
         for (ClassEnrollment e : enrollmentRepository.findAllActiveMembersWithSubject(classId, EnrollmentStatus.ACTIVE)) {
@@ -331,12 +376,14 @@ public class SessionService {
 
     @Transactional
     public void delete(Long id) {
-        AttendanceSession session=findById(id);
+        AttendanceSession session = findById(id);
+        scopeService.requireOwnedSession(session);
         if (session.getStatus() == SessionStatus.OPEN) throw new RuntimeException("Không thể xóa buổi đang mở!");
-        recordRepository.deleteBySession_Id(id); session.setIsDeleted(true); sessionRepository.save(session);
+        recordRepository.deleteBySession_Id(id);
+        session.setIsDeleted(true);
+        sessionRepository.save(session);
     }
 
-    // ── map ──────────────────────────────────────────────
     private SessionResponse toDTO(AttendanceSession s) {
         Integer total = recordRepository.countRecordsBySessionId(s.getId());
         Integer present = recordRepository.countPresentOrLateBySessionId(s.getId());
@@ -364,10 +411,13 @@ public class SessionService {
                 .build();
     }
 
-    private AttendanceSession toEntity(SessionRequest r) {
-        AttendanceSession s=new AttendanceSession(); s.setName(r.getName()); s.setLocation(r.getLocation());
-        s.setStartTime(r.getStartTime()); s.setEndTime(r.getEndTime());
-        if (r.getClassRoomId()!=null) s.setClassRoom(classRoomService.findById(r.getClassRoomId()));
+    private AttendanceSession toEntity(SessionRequest r, ClassRoom room) {
+        AttendanceSession s = new AttendanceSession();
+        s.setName(r.getName());
+        s.setLocation(r.getLocation());
+        s.setStartTime(r.getStartTime());
+        s.setEndTime(r.getEndTime());
+        s.setClassRoom(room);
         syncClassSnapshot(s);
         return s;
     }
@@ -385,11 +435,14 @@ public class SessionService {
         session.setClassRoomNameSnapshot(room.getName());
     }
 
-    public AttendanceSession findById(Long id) { return sessionRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh id: "+id)); }
+    public AttendanceSession findById(Long id) {
+        return sessionRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy buổi điểm danh id: " + id));
+    }
+
     private void validate(SessionRequest r) {
-        if (r.getName()==null || r.getName().isBlank()) throw new RuntimeException("Tên buổi không được để trống!");
-        if (r.getClassRoomId()==null) throw new RuntimeException("Vui lòng chọn lớp học cho buổi điểm danh!");
-        if (r.getStartTime()==null) throw new RuntimeException("Thời gian bắt đầu không được để trống!");
-        if (r.getEndTime()!=null && !r.getEndTime().isAfter(r.getStartTime())) throw new RuntimeException("Thời gian kết thúc phải sau thời gian bắt đầu!");
+        if (r.getName() == null || r.getName().isBlank()) throw new RuntimeException("Tên buổi không được để trống!");
+        if (r.getClassRoomId() == null) throw new RuntimeException("Vui lòng chọn lớp học cho buổi điểm danh!");
+        if (r.getStartTime() == null) throw new RuntimeException("Thời gian bắt đầu không được để trống!");
+        if (r.getEndTime() != null && !r.getEndTime().isAfter(r.getStartTime())) throw new RuntimeException("Thời gian kết thúc phải sau thời gian bắt đầu!");
     }
 }

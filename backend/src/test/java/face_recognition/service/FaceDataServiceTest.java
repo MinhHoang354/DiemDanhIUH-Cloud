@@ -1,6 +1,9 @@
 package face_recognition.service;
 
+import face_recognition.model.EnrollmentStatus;
 import face_recognition.model.Subject;
+import face_recognition.model.User;
+import face_recognition.repository.ClassEnrollmentRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.transaction.TransactionStatus;
@@ -9,8 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.Map;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class FaceDataServiceTest {
@@ -19,8 +21,10 @@ class FaceDataServiceTest {
     private final FaceAuthorizationService authorization = mock(FaceAuthorizationService.class);
     private final FaceDuplicateAlertService alerts = mock(FaceDuplicateAlertService.class);
     private final TransactionTemplate transactions = transactionTemplate();
+    private final TeacherScopeService scopeService = mock(TeacherScopeService.class);
+    private final ClassEnrollmentRepository enrollmentRepository = mock(ClassEnrollmentRepository.class);
     private final FaceDataService service = new FaceDataService(
-            python, subjects, authorization, alerts, transactions);
+            python, subjects, authorization, alerts, transactions, scopeService, enrollmentRepository);
 
     @SuppressWarnings("unchecked")
     private static TransactionTemplate transactionTemplate() {
@@ -34,28 +38,50 @@ class FaceDataServiceTest {
     }
 
     @Test
-    void deleteRemovesPythonDataBeforeSoftDeletingSubject() {
-        Subject subject = Subject.builder().id(4L).faceLabel(12).build();
+    void deleteSoftDeletesDatabaseAndTriggersAsyncFaceCleanup() {
+        Subject subject = Subject.builder().id(4L).faceLabel(12).isTrained(true).build();
         when(subjects.findById(4L)).thenReturn(subject);
 
-        service.deleteSubject(4L);
+        String message = service.deleteSubject(4L);
 
-        InOrder order = inOrder(python, alerts, subjects);
-        order.verify(python).deleteSubjectFaces(12);
+        assertEquals("Đã xóa sinh viên thành công!", message);
+        InOrder order = inOrder(alerts, subjects);
         order.verify(alerts).releaseByOwner(4L);
         order.verify(subjects).deleteAfterFaceRemoval(4L);
+        verify(python, timeout(1000)).deleteSubjectFacesBestEffort(12);
     }
 
     @Test
-    void pythonFailureLeavesDatabaseUntouched() {
-        Subject subject = Subject.builder().id(4L).faceLabel(12).build();
-        when(subjects.findById(4L)).thenReturn(subject);
-        doThrow(new RuntimeException("offline")).when(python).deleteSubjectFaces(12);
+    void lecturerDeletingSelfRegisteredStudentUnlinksFromOwnClassesOnly() {
+        User lecturer = User.builder().id(23L).username("Bien230604").role(User.Role.ADMIN).build();
+        User studentUser = User.builder().id(22L).username("MinhHoang171204").role(User.Role.USER).build();
+        Subject subject = Subject.builder().id(16L).faceLabel(16).linkedUser(studentUser).isTrained(false).build();
+        when(subjects.findById(16L)).thenReturn(subject);
+        when(scopeService.currentUserOrNull(null)).thenReturn(lecturer);
+        when(scopeService.isLecturer(lecturer)).thenReturn(true);
+        when(enrollmentRepository.markActiveAsLeftForSubjectAndOwner(
+                eq(16L), eq(23L), eq(EnrollmentStatus.ACTIVE), eq(EnrollmentStatus.LEFT), any()))
+                .thenReturn(1);
 
-        assertThrows(FaceOperationException.class, () -> service.deleteSubject(4L));
+        String message = service.deleteSubject(16L);
 
+        assertEquals("Đã xóa sinh viên khỏi các lớp học của bạn.", message);
         verify(subjects, never()).deleteAfterFaceRemoval(anyLong());
-        verify(alerts, never()).releaseByOwner(anyLong());
+        verifyNoInteractions(python);
+    }
+
+    @Test
+    void untrainedAdminFaceDataDegradesGracefullyWhenFaceServiceOffline() {
+        Subject subject = Subject.builder().id(16L).faceLabel(16).isTrained(false).build();
+        when(subjects.findById(16L)).thenReturn(subject);
+        when(python.countSubjectFaces(16)).thenThrow(new RuntimeException("sleeping"));
+        when(alerts.getForAdmin(16L)).thenReturn(java.util.List.of());
+
+        var result = service.getAdminFaceData(16L);
+
+        assertEquals(16L, result.subjectId());
+        assertEquals(0, result.imageCount());
+        assertEquals(false, result.isTrained());
     }
 
     @Test

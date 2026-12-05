@@ -31,6 +31,10 @@ public class ClassRoom {
     @Column(length = 100)
     private String teacher;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_user_id")
+    private User owner;
+
     @Column(name = "max_students")
     private Integer maxStudents;
 

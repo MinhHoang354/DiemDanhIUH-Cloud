@@ -52,4 +52,32 @@ public interface AttendanceRecordRepository extends
 
     @Query("SELECT r.subject.id FROM AttendanceRecord r WHERE r.session.id = :sessionId")
     List<Long> findSubjectIdsBySessionId(@Param("sessionId") Long sessionId);
+
+    @Query("SELECT r FROM AttendanceRecord r JOIN r.session s LEFT JOIN s.classRoom c " +
+            "WHERE s.startTime BETWEEN :start AND :end " +
+            "AND (c.owner.id = :ownerId OR (c IS NULL AND s.createdBy.id = :ownerId))")
+    List<AttendanceRecord> findBySessionStartTimeBetweenAndOwnerId(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("ownerId") Long ownerId);
+
+    @Query("SELECT r FROM AttendanceRecord r JOIN r.session s LEFT JOIN s.classRoom c " +
+            "WHERE c.owner.id = :ownerId OR (c IS NULL AND s.createdBy.id = :ownerId)")
+    List<AttendanceRecord> findAllByOwnerId(@Param("ownerId") Long ownerId);
+
+    @Query("SELECT r FROM AttendanceRecord r JOIN r.session s LEFT JOIN s.classRoom c " +
+            "WHERE c.owner.id = :ownerId OR (c IS NULL AND s.createdBy.id = :ownerId) " +
+            "ORDER BY r.checkedAt DESC")
+    List<AttendanceRecord> findRecentByOwnerId(
+            @Param("ownerId") Long ownerId,
+            org.springframework.data.domain.Pageable pageable);
+
+    @Query("select a.subject.id, count(a) from AttendanceRecord a " +
+            "join a.session s left join s.classRoom c " +
+            "where a.status = 'ABSENT' " +
+            "and (c.owner.id = :ownerId or (c is null and s.createdBy.id = :ownerId)) " +
+            "group by a.subject.id having count(a) >= :threshold")
+    List<Object[]> findSubjectIdsWithAbsencesAtLeastByOwnerId(
+            @Param("threshold") long threshold,
+            @Param("ownerId") Long ownerId);
 }

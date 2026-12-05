@@ -1,17 +1,25 @@
 package face_recognition.service;
 
-import face_recognition.model.Subject;
 import face_recognition.dto.response.FaceDataAdminResponse;
+import face_recognition.model.EnrollmentStatus;
+import face_recognition.model.Subject;
+import face_recognition.model.User;
+import face_recognition.repository.ClassEnrollmentRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class FaceDataService {
@@ -20,6 +28,8 @@ public class FaceDataService {
     private final FaceAuthorizationService authorizationService;
     private final FaceDuplicateAlertService alertService;
     private final TransactionTemplate transactionTemplate;
+    private final TeacherScopeService scopeService;
+    private final ClassEnrollmentRepository enrollmentRepository;
     private final ConcurrentHashMap<Long, ReentrantLock> subjectLocks = new ConcurrentHashMap<>();
 
     public record FaceCollectResponse(boolean success, int imageCount, String message, java.util.Map<String, Object> quality) {}
@@ -46,6 +56,9 @@ public class FaceDataService {
         try {
             return pythonFaceService.getSubjectQuality(subject.getFaceLabel());
         } catch (Exception error) {
+            if (!Boolean.TRUE.equals(subject.getIsTrained())) {
+                return java.util.Map.of("total", 0, "good", 0, "warn", 0, "invalid", 0);
+            }
             throw unavailable(error);
         }
     }
@@ -92,51 +105,106 @@ public class FaceDataService {
     }
 
     public void resetFaceData(Long subjectId) {
+        resetFaceData(subjectId, null);
+    }
+
+    public void resetFaceData(Long subjectId, Authentication authentication) {
         withSubjectLock(subjectId, () -> {
-            transactionTemplate.executeWithoutResult(status -> resetFaceDataInternal(subjectId));
+            transactionTemplate.executeWithoutResult(status -> {
+                Subject subject = subjectService.findById(subjectId);
+                scopeService.requireManageableSubject(subject, authentication);
+                resetFaceDataInternal(subjectId);
+            });
             return null;
         });
     }
 
     private void resetFaceDataInternal(Long subjectId) {
         Subject subject = subjectService.findById(subjectId);
-        if (subject.getFaceLabel() != null) {
-            try {
-                pythonFaceService.deleteSubjectFaces(subject.getFaceLabel());
-            } catch (Exception error) {
-                throw unavailable(error);
+        Integer faceLabel = subject.getFaceLabel();
+        boolean wasTrained = Boolean.TRUE.equals(subject.getIsTrained());
+        if (faceLabel != null) {
+            if (wasTrained) {
+                try {
+                    pythonFaceService.deleteSubjectFaces(faceLabel);
+                } catch (Exception error) {
+                    log.warn("Face service unavailable while resetting face_label={}; continuing reset and scheduling async cleanup: {}",
+                            faceLabel, error.getMessage());
+                    CompletableFuture.runAsync(() -> pythonFaceService.deleteSubjectFacesBestEffort(faceLabel));
+                }
+            } else {
+                CompletableFuture.runAsync(() -> pythonFaceService.deleteSubjectFacesBestEffort(faceLabel));
             }
         }
         subjectService.resetTrained(subjectId);
         alertService.releaseByOwner(subjectId);
     }
 
-    public void deleteSubject(Long subjectId) {
-        withSubjectLock(subjectId, () -> {
+    public String deleteSubject(Long subjectId) {
+        return deleteSubject(subjectId, null);
+    }
+
+    public String deleteSubject(Long subjectId, Authentication authentication) {
+        return withSubjectLock(subjectId, () -> {
+            final Integer[] labelToClean = new Integer[1];
+            final String[] resultMessage = new String[]{"Xóa sinh viên thành công!"};
+
             transactionTemplate.executeWithoutResult(status -> {
                 Subject subject = subjectService.findById(subjectId);
-                if (subject.getFaceLabel() != null) {
-                    try {
-                        pythonFaceService.deleteSubjectFaces(subject.getFaceLabel());
-                    } catch (Exception error) {
-                        throw unavailable(error);
+                scopeService.requireManageableSubject(subject, authentication);
+
+                User caller = scopeService.currentUserOrNull(authentication);
+                if (caller != null && scopeService.isLecturer(caller)) {
+                    boolean hasStudentAccount = subject.getLinkedUser() != null;
+                    boolean inOtherLecturerClass = enrollmentRepository.existsActiveOutsideOwnerClasses(
+                            subjectId, caller.getId());
+                    boolean createdByThisLecturer = subject.getCreatedBy() != null
+                            && Objects.equals(subject.getCreatedBy().getId(), caller.getId());
+
+                    if (hasStudentAccount || inOtherLecturerClass || !createdByThisLecturer) {
+                        int removed = enrollmentRepository.markActiveAsLeftForSubjectAndOwner(
+                                subjectId, caller.getId(), EnrollmentStatus.ACTIVE, EnrollmentStatus.LEFT, LocalDateTime.now());
+                        if (removed > 0) {
+                            resultMessage[0] = "Đã xóa sinh viên khỏi các lớp học của bạn.";
+                            return;
+                        }
+                        throw new RuntimeException("Không thể xóa tài khoản sinh viên toàn hệ thống. Bạn chỉ có thể xóa sinh viên khỏi lớp của mình.");
                     }
                 }
+
+                labelToClean[0] = subject.getFaceLabel();
                 alertService.releaseByOwner(subjectId);
                 subjectService.deleteAfterFaceRemoval(subjectId);
+                resultMessage[0] = "Đã xóa sinh viên thành công!";
             });
-            return null;
+
+            if (labelToClean[0] != null) {
+                int faceLabel = labelToClean[0];
+                CompletableFuture.runAsync(() -> pythonFaceService.deleteSubjectFacesBestEffort(faceLabel));
+            }
+
+            return resultMessage[0];
         });
     }
 
     public FaceDataAdminResponse getAdminFaceData(Long subjectId) {
+        return getAdminFaceData(subjectId, null);
+    }
+
+    public FaceDataAdminResponse getAdminFaceData(Long subjectId, Authentication authentication) {
         Subject subject = subjectService.findById(subjectId);
+        scopeService.requireManageableSubject(subject, authentication);
         int imageCount = 0;
         if (subject.getFaceLabel() != null) {
             try {
                 imageCount = pythonFaceService.countSubjectFaces(subject.getFaceLabel());
             } catch (Exception error) {
-                throw unavailable(error);
+                if (!Boolean.TRUE.equals(subject.getIsTrained())) {
+                    log.debug("Face service unreachable for untrained subjectId={}, degrading imageCount to 0", subjectId);
+                    imageCount = 0;
+                } else {
+                    throw unavailable(error);
+                }
             }
         }
         return new FaceDataAdminResponse(

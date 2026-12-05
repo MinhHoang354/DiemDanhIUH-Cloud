@@ -28,6 +28,20 @@ public interface SubjectRepository extends
     @Query("SELECT COUNT(s) FROM Subject s WHERE s.isTrained = true")
     long countTrained();
 
+    @Query("SELECT COUNT(DISTINCT s.id) FROM Subject s LEFT JOIN s.enrollments e LEFT JOIN e.classRoom c " +
+            "WHERE s.isTrained = true AND (s.createdBy.id = :ownerId OR " +
+            "(e.status = face_recognition.model.EnrollmentStatus.ACTIVE AND c.owner.id = :ownerId))")
+    long countTrainedByOwnerId(@org.springframework.data.repository.query.Param("ownerId") Long ownerId);
+
+    @Query("SELECT DISTINCT s FROM Subject s LEFT JOIN s.enrollments e LEFT JOIN e.classRoom c " +
+            "WHERE s.createdBy.id = :ownerId OR " +
+            "(e.status = face_recognition.model.EnrollmentStatus.ACTIVE AND c.owner.id = :ownerId)")
+    List<Subject> findAllScopedByOwnerId(@org.springframework.data.repository.query.Param("ownerId") Long ownerId);
+
+    boolean existsByStudentCode(String studentCode);
+
+    boolean existsByStudentCodeAndIdNot(String studentCode, Long id);
+
     Optional<Subject> findByLinkedUser_Id(Long userId);
 
     Optional<Subject> findByLinkedUser_Username(String username);

@@ -1,6 +1,7 @@
 package face_recognition.specification;
 
 import face_recognition.model.AttendanceRecord;
+import jakarta.persistence.criteria.JoinType;
 import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
@@ -13,15 +14,32 @@ public class AttendanceRecordSpecification {
 
     public Specification<AttendanceRecord> filter(
             Long subjectId, Long classId, Integer month, Integer year) {
-        return filter(subjectId, classId, month, year, null, null);
+        return filter(subjectId, classId, month, year, null, null, null);
     }
 
     public Specification<AttendanceRecord> filter(
             Long subjectId, Long classId, Integer month, Integer year,
             String search, String status) {
+        return filter(subjectId, classId, month, year, search, status, null);
+    }
+
+    public Specification<AttendanceRecord> filter(
+            Long subjectId, Long classId, Integer month, Integer year,
+            String search, String status, Long ownerUserId) {
 
         return (root, query, cb) -> {
             var pred = cb.conjunction();
+
+            if (ownerUserId != null) {
+                var sessionJoin = root.join("session");
+                var classJoin = sessionJoin.join("classRoom", JoinType.LEFT);
+                var ownerJoin = classJoin.join("owner", JoinType.LEFT);
+                var createdByJoin = sessionJoin.join("createdBy", JoinType.LEFT);
+                pred = cb.and(pred, cb.or(
+                        cb.equal(ownerJoin.get("id"), ownerUserId),
+                        cb.and(cb.isNull(classJoin.get("id")), cb.equal(createdByJoin.get("id"), ownerUserId))
+                ));
+            }
 
             if (subjectId != null) {
                 pred = cb.and(pred,

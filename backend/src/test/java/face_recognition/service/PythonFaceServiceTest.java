@@ -84,5 +84,26 @@ class PythonFaceServiceTest {
         assertEquals("FACE_NOT_RECOGNIZED", result.get("code"));
     }
 
+    @Test
+    void retriesHtmlBadGatewayDuringColdStart() {
+        java.util.concurrent.atomic.AtomicInteger attempts = new java.util.concurrent.atomic.AtomicInteger(0);
+        WebClient client = WebClient.builder().exchangeFunction(request -> {
+            if (attempts.incrementAndGet() == 1) {
+                return Mono.just(ClientResponse.create(HttpStatus.BAD_GATEWAY)
+                        .header("Content-Type", "text/html")
+                        .body("<html><body>502 Bad Gateway</body></html>")
+                        .build());
+            }
+            return Mono.just(ClientResponse.create(HttpStatus.OK)
+                    .header("Content-Type", "application/json")
+                    .body("{\"count\":0}")
+                    .build());
+        }).build();
+        PythonFaceService service = new PythonFaceService(client, "secret", 5);
+
+        assertEquals(0, service.countSubjectFaces(7));
+        assertEquals(2, attempts.get());
+    }
+
 }
 

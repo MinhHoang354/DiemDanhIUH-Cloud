@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -30,12 +31,13 @@ public class NotificationAdminService {
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final NotificationMailService notificationMailService;
     private final ClassEnrollmentRepository classEnrollmentRepository;
+    private final TeacherScopeService scopeService;
 
-    // ===== Gửi thông báo + email cảnh báo cho toàn bộ SV bị cảnh báo =====
     @Transactional
     public WarnedNotificationSendResponse sendWarningToWarnedStudents(String createdBy) {
         AutoNotificationConfig cfg = getOrCreateConfig();
-        List<WarnedStudentResponse> warned = getWarnedSubjectsWithCount(cfg.getWarningThreshold());
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        List<WarnedStudentResponse> warned = getWarnedSubjectsWithCount(cfg.getWarningThreshold(), ownerId);
 
         int notificationsSent = 0;
         int emailsSent = 0;
@@ -43,7 +45,6 @@ public class NotificationAdminService {
 
         for (WarnedStudentResponse w : warned) {
             if (w.getUserId() == null) {
-                // SV chưa liên kết tài khoản -> không có nơi nhận thông báo trong app, bỏ qua
                 continue;
             }
             User user = userRepository.findById(w.getUserId()).orElse(null);
@@ -69,8 +70,6 @@ public class NotificationAdminService {
             String email = subject != null ? subject.getEmail() : null;
 
             if (isValidEmail(email)) {
-                // Gọi qua bean riêng (NotificationMailService) để @Async hoạt động thật,
-                // không chặn request chính khi gửi SMTP.
                 notificationMailService.sendWarningEmailAsync(email, w.getFullName(), content);
                 emailsSent++;
             } else {
@@ -93,7 +92,6 @@ public class NotificationAdminService {
                 : template;
         return t.replace("{fullName}", nullToEmpty(w.getFullName()))
                 .replace("{absentCount}", String.valueOf(w.getAbsentCount()))
-                // Lưu ý: hệ thống hiện chưa tách riêng "môn học", tạm dùng tên lớp thay thế
                 .replace("{subjectName}", nullToEmpty(w.getClassName()));
     }
 
@@ -106,7 +104,6 @@ public class NotificationAdminService {
                 && email.matches("^[A-Za-z0-9+_.-]+@(.+)$");
     }
 
-    // ===== Cập nhật trạng thái hoạt động của thông báo =====
     @Transactional
     public NotificationAdminResponse updateStatus(Long id, Boolean isActive) {
         if (isActive == null) {
@@ -114,6 +111,7 @@ public class NotificationAdminService {
         }
         Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Thông báo không tồn tại"));
+        requireOwnedNotification(notification);
 
         notification.setIsActive(isActive);
         notification = notificationRepository.save(notification);
@@ -121,18 +119,22 @@ public class NotificationAdminService {
         return NotificationAdminResponse.from(notification);
     }
 
-    // ===== Danh sách thông báo (admin) =====
     public Page<NotificationAdminResponse> getNotifications(String search, String status, int page, int size) {
+        User caller = scopeService.currentUserOrNull(null);
+        Long ownerId = (caller != null && scopeService.isLecturer(caller)) ? caller.getId() : null;
+        String ownerUsername = ownerId != null ? caller.getUsername() : null;
         Pageable pageable = PageRequest.of(page, size,
                 org.springframework.data.domain.Sort.by("createdAt").descending());
         return notificationRepository
-                .findAll(NotificationSpecification.withFilters(search, status), pageable)
+                .findAll(NotificationSpecification.withFilters(search, status, ownerUsername, ownerId), pageable)
                 .map(NotificationAdminResponse::from);
     }
 
-    // ===== Tạo + gửi thông báo =====
     @Transactional
     public NotificationAdminResponse createAndSend(CreateNotificationRequest req, String createdBy) {
+        User caller = scopeService.currentUserOrNull(null);
+        Long ownerId = (caller != null && scopeService.isLecturer(caller)) ? caller.getId() : null;
+
         Notification notification = Notification.builder()
                 .title(req.getTitle())
                 .content(req.getContent())
@@ -147,10 +149,11 @@ public class NotificationAdminService {
         if (req.getTarget() == NotificationTarget.CLASS && req.getClassRoomId() != null) {
             ClassRoom cr = classRoomRepository.findById(req.getClassRoomId())
                     .orElseThrow(() -> new IllegalArgumentException("Lớp không tồn tại"));
+            scopeService.requireOwnedClass(cr);
             notification.setClassRoom(cr);
         }
 
-        List<User> recipients = resolveRecipients(req);
+        List<User> recipients = resolveRecipients(req, caller, ownerId);
 
         if (recipients.isEmpty()) {
             log.warn("Không tìm thấy người nhận cho target: {}, thông báo vẫn được lưu nhưng không có ai nhận",
@@ -166,30 +169,52 @@ public class NotificationAdminService {
         return NotificationAdminResponse.from(notification);
     }
 
-    private List<User> resolveRecipients(CreateNotificationRequest req) {
+    private List<User> resolveRecipients(CreateNotificationRequest req, User caller, Long ownerId) {
         return switch (req.getTarget()) {
             case SINGLE_USER -> {
                 if (req.getUserId() == null) throw new IllegalArgumentException("Thiếu userId");
-                yield List.of(userRepository.findById(req.getUserId())
-                        .orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại")));
+                User target = userRepository.findById(req.getUserId())
+                        .orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại"));
+                if (ownerId != null) {
+                    Subject subject = subjectRepository.findByLinkedUser_Id(target.getId()).orElse(null);
+                    if (subject == null || !scopeService.canManageSubject(subject, caller)) {
+                        throw new IllegalArgumentException("Sinh viên này không thuộc lớp học nào của bạn!");
+                    }
+                }
+                yield List.of(target);
             }
             case CLASS -> {
                 if (req.getClassRoomId() == null) throw new IllegalArgumentException("Thiếu classRoomId");
                 yield classEnrollmentRepository.findByClassRoom_IdAndStatus(req.getClassRoomId(), EnrollmentStatus.ACTIVE).stream()
                         .map(ClassEnrollment::getSubject)
                         .map(Subject::getLinkedUser)
-                        .filter(java.util.Objects::nonNull)
+                        .filter(Objects::nonNull)
                         .collect(Collectors.toList());
             }
             case WARNED_STUDENTS -> {
                 AutoNotificationConfig cfg = getOrCreateConfig();
-                yield getWarnedSubjects(cfg.getWarningThreshold()).stream()
+                yield getWarnedSubjects(cfg.getWarningThreshold(), ownerId).stream()
                         .map(Subject::getLinkedUser)
-                        .filter(java.util.Objects::nonNull)
+                        .filter(Objects::nonNull)
                         .collect(Collectors.toList());
             }
-            case ADMINS -> userRepository.findByRole(User.Role.ADMIN);
-            case ALL -> userRepository.findAll();
+            case ADMINS -> {
+                if (ownerId != null) {
+                    throw new IllegalArgumentException("Chỉ quản trị viên hệ thống mới có thể gửi thông báo tới toàn bộ giảng viên.");
+                }
+                yield userRepository.findByRole(User.Role.ADMIN);
+            }
+            case ALL -> {
+                if (ownerId != null) {
+                    // For a lecturer, "ALL" broadcasts only to students in their own classes!
+                    yield subjectRepository.findAllScopedByOwnerId(ownerId).stream()
+                            .map(Subject::getLinkedUser)
+                            .filter(Objects::nonNull)
+                            .distinct()
+                            .collect(Collectors.toList());
+                }
+                yield userRepository.findAll();
+            }
         };
     }
 
@@ -207,48 +232,64 @@ public class NotificationAdminService {
         notification.setRecipients(recs);
     }
 
-    // ===== Xóa thông báo (xóa mềm) =====
     @Transactional
     public void deleteNotification(Long id) {
         Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Thông báo không tồn tại"));
+        requireOwnedNotification(notification);
         notification.setIsDeleted(true);
         notificationRepository.save(notification);
     }
 
-    // ===== Sinh viên bị cảnh báo (nghỉ >= warningThreshold buổi) =====
-    public List<WarnedStudentResponse> getWarnedStudents() {
-        AutoNotificationConfig cfg = getOrCreateConfig();
-        return getWarnedSubjectsWithCount(cfg.getWarningThreshold());
+    private void requireOwnedNotification(Notification notification) {
+        User caller = scopeService.currentUserOrNull(null);
+        if (caller == null || scopeService.isSystemAdmin(caller)) return;
+        boolean createdByMe = notification.getCreatedBy() != null
+                && notification.getCreatedBy().equalsIgnoreCase(caller.getUsername());
+        boolean inMyClass = notification.getClassRoom() != null
+                && scopeService.ownsClass(notification.getClassRoom(), caller);
+        if (!createdByMe && !inMyClass) {
+            throw new IllegalArgumentException("Bạn không có quyền thao tác thông báo này!");
+        }
     }
 
-    private List<Subject> getWarnedSubjects(int threshold) {
-        return getWarnedSubjectsWithCount(threshold).stream()
+    public List<WarnedStudentResponse> getWarnedStudents() {
+        AutoNotificationConfig cfg = getOrCreateConfig();
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        return getWarnedSubjectsWithCount(cfg.getWarningThreshold(), ownerId);
+    }
+
+    private List<Subject> getWarnedSubjects(int threshold, Long ownerId) {
+        return getWarnedSubjectsWithCount(threshold, ownerId).stream()
                 .map(w -> subjectRepository.findById(w.getSubjectId()).orElse(null))
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
 
-    private List<WarnedStudentResponse> getWarnedSubjectsWithCount(int threshold) {
-        List<Object[]> rows = attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold);
+    private List<WarnedStudentResponse> getWarnedSubjectsWithCount(int threshold, Long ownerId) {
+        List<Object[]> rows = ownerId != null
+                ? attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeastByOwnerId(threshold, ownerId)
+                : attendanceRecordRepository.findSubjectIdsWithAbsencesAtLeast(threshold);
         return rows.stream().map(row -> {
             Long subjectId = (Long) row[0];
             long count = (Long) row[1];
             Subject s = subjectRepository.findById(subjectId).orElse(null);
             if (s == null) return null;
+            String className = classEnrollmentRepository.findBySubject_IdAndStatus(s.getId(), EnrollmentStatus.ACTIVE).stream()
+                    .filter(e -> ownerId == null || (e.getClassRoom() != null && e.getClassRoom().getOwner() != null
+                            && Objects.equals(e.getClassRoom().getOwner().getId(), ownerId)))
+                    .map(e -> e.getClassRoom().getName()).findFirst().orElse(null);
             return WarnedStudentResponse.builder()
                     .subjectId(s.getId())
                     .userId(s.getLinkedUser() != null ? s.getLinkedUser().getId() : null)
                     .studentCode(s.getStudentCode())
                     .fullName(s.getFullName())
-                    .className(classEnrollmentRepository.findBySubject_IdAndStatus(s.getId(), EnrollmentStatus.ACTIVE).stream()
-                            .map(e -> e.getClassRoom().getName()).findFirst().orElse(null))
+                    .className(className)
                     .absentCount(count)
                     .build();
-        }).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        }).filter(Objects::nonNull).collect(Collectors.toList());
     }
 
-    // ===== Cấu hình tự động gửi =====
     public AutoNotificationConfig getOrCreateConfig() {
         return configRepository.findAll().stream().findFirst()
                 .orElseGet(() -> configRepository.save(AutoNotificationConfig.builder()

@@ -21,6 +21,7 @@ public class ClassEnrollmentService {
     private final ClassEnrollmentRepository enrollmentRepository;
     private final ClassRoomRepository classRoomRepository;
     private final SubjectRepository subjectRepository;
+    private final TeacherScopeService scopeService;
 
     public List<StudentClassResponse> getMyActiveClasses(String username) {
         Subject subject = currentSubject(username);
@@ -78,6 +79,7 @@ public class ClassEnrollmentService {
     public PagedResponse<ClassMemberResponse> getAdminMembers(Long classId, String q, int page, int size) {
         ClassRoom room = classRoomRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        scopeService.requireOwnedClass(room);
         String search = q == null ? "" : q.trim();
         Page<ClassEnrollment> members = search.isEmpty()
                 ? enrollmentRepository.findActiveMembersByClassId(
@@ -96,7 +98,23 @@ public class ClassEnrollmentService {
     public PagedResponse<ClassMemberCandidateResponse> searchAdminCandidates(Long classId, String q, int page, int size) {
         ClassRoom room = classRoomRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        scopeService.requireOwnedClass(room);
         String search = q == null ? "" : q.trim();
+        Long ownerId = scopeService.scopedOwnerIdOrNull();
+        // Lecturers must enter MSSV, name, or username to look up students outside their classes.
+        if (ownerId != null && search.isEmpty()) {
+            return PagedResponse.<ClassMemberCandidateResponse>builder()
+                    .content(List.of())
+                    .currentPage(page)
+                    .totalPages(0)
+                    .totalElements(0)
+                    .pageSize(size)
+                    .isFirst(true)
+                    .isLast(true)
+                    .hasNext(false)
+                    .hasPrevious(false)
+                    .build();
+        }
         Page<Subject> candidates = subjectRepository.searchAdminClassCandidates(
                 search, User.Role.USER, PageRequest.of(page, size, Sort.by("fullName").ascending()));
         Set<Long> activeIds = new HashSet<>(enrollmentRepository.findActiveSubjectIdsByClassId(room.getId(), EnrollmentStatus.ACTIVE));
@@ -113,6 +131,7 @@ public class ClassEnrollmentService {
     public ClassMemberResponse adminAddStudent(Long classId, Long subjectId) {
         ClassRoom room = classRoomRepository.findByIdForUpdate(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        scopeService.requireOwnedClass(room);
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên."));
         if (subject.getLinkedUser() != null && subject.getLinkedUser().getRole() != User.Role.USER)
@@ -138,6 +157,7 @@ public class ClassEnrollmentService {
         }
         ClassRoom room = classRoomRepository.findByIdForUpdate(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        scopeService.requireOwnedClass(room);
         long current = enrollmentRepository.countByClassRoom_IdAndStatus(classId, EnrollmentStatus.ACTIVE);
         int maxStudents = room.getMaxStudents() != null ? room.getMaxStudents() : Integer.MAX_VALUE;
         int added = 0;
@@ -177,6 +197,9 @@ public class ClassEnrollmentService {
 
     @Transactional
     public void adminKickStudent(Long classId, Long subjectId) {
+        ClassRoom room = classRoomRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
+        scopeService.requireOwnedClass(room);
         ClassEnrollment enrollment = enrollmentRepository
                 .findFirstBySubject_IdAndClassRoom_IdAndStatus(subjectId, classId, EnrollmentStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("Sinh viên không còn tham gia lớp này."));

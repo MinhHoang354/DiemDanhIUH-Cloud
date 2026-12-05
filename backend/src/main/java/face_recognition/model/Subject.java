@@ -80,6 +80,10 @@ public class Subject {
     @JoinColumn(name = "user_id", unique = true)
     private User linkedUser;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id")
+    private User createdBy;
+
     @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted = false;
 
