@@ -532,7 +532,9 @@ async function loadAttendanceStats() {
             try {
                 res = await api.post(`/face/collect-batch/${activeSubjectId}`, { images: batch });
             } catch (batchErr) {
-                if (batchErr.response?.status === 404 || batchErr.response?.status === 405) {
+                const st = batchErr.response?.status;
+                const code = batchErr.response?.data?.code;
+                if (st === 404 || st === 405 || (st === 403 && !code)) {
                     res = await api.post(`/face/collect/${activeSubjectId}`, { image: batch[batch.length - 1] });
                 } else {
                     throw batchErr;
