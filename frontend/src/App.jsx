@@ -21,7 +21,7 @@ import MyAttendanceHistoryPage from './pages/MyAttendanceHistoryPage';
 import MyClassesPage from './pages/MyClassesPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import AuthSessionGuard from './components/AuthSessionGuard';
-import { getAuthToken } from './utils/authSession';
+import { getAuthRole, getAuthToken } from './utils/authSession';
 
 import './styles/global.css';
 
@@ -32,7 +32,7 @@ function PrivateRoute({ children }) {
 
 function AdminRoute({ children }) {
     const token = getAuthToken();
-    const role  = localStorage.getItem('role');
+    const role  = getAuthRole();
     if (!token) return <Navigate to="/login" replace />;
     if (role !== 'ADMIN') return <Navigate to="/scan" replace />;
     return children;

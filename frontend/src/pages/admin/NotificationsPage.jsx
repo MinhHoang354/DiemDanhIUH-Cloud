@@ -5,6 +5,7 @@ import './AdminPage.css';
 import './NotificationsPage.css';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { IconEye, IconTrash } from '../../components/ActionIcons';
+import { isRootAdmin } from '../../utils/authSession';
 
 const PAGE_SIZE = 8;
 
@@ -173,8 +174,9 @@ function EntitySearchSelect({ kind, selectedLabel, onSelect, onClear, placeholde
 
 // ============ Modal: Tạo thông báo ============
 function CreateNotificationModal({ isOpen, onClose, onSuccess, toast }) {
+    const rootAdmin = isRootAdmin();
     const emptyForm = {
-        title: '', content: '', type: 'INFO', target: 'ALL',
+        title: '', content: '', type: 'INFO', target: 'CLASS',
         userId: '', studentLabel: '',
         classRoomId: '', classLabel: ''
     };
@@ -283,8 +285,8 @@ function CreateNotificationModal({ isOpen, onClose, onSuccess, toast }) {
                                     <option value="SINGLE_USER">Một sinh viên</option>
                                     <option value="CLASS">Một lớp học</option>
                                     <option value="WARNED_STUDENTS">SV bị cảnh báo</option>
-                                    <option value="ALL">Tất cả</option>
-                                    <option value="ADMINS">Quản trị viên</option>
+                                    <option value="ALL">{rootAdmin ? 'Tất cả người dùng' : 'Tất cả sinh viên lớp tôi'}</option>
+                                    {rootAdmin && <option value="ADMINS">Quản trị viên</option>}
                                 </select>
                             </div>
                         </div>
@@ -296,11 +298,17 @@ function CreateNotificationModal({ isOpen, onClose, onSuccess, toast }) {
                                     kind="student"
                                     placeholder="Tìm theo tên hoặc mã sinh viên..."
                                     selectedLabel={formData.studentLabel}
-                                    onSelect={(item) => setFormData({
-                                        ...formData,
-                                        userId: String(item.linkedUserId ?? item.id ?? ''),
-                                        studentLabel: `${item.fullName} · ${item.studentCode}${item.classRoomName ? ` · ${item.classRoomName}` : ''}`
-                                    })}
+                                    onSelect={(item) => {
+                                        if (!item.linkedUserId) {
+                                            toast.warning('Sinh viên này chưa có tài khoản đăng nhập nên không thể nhận thông báo trong hệ thống.');
+                                            return;
+                                        }
+                                        setFormData({
+                                            ...formData,
+                                            userId: String(item.linkedUserId),
+                                            studentLabel: `${item.fullName} · ${item.studentCode}${item.classRoomName ? ` · ${item.classRoomName}` : ''}`
+                                        });
+                                    }}
                                     onClear={() => setFormData({ ...formData, userId: '', studentLabel: '' })}
                                 />
                             </div>

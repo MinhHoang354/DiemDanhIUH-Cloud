@@ -5,6 +5,7 @@ import { useWebSocket } from '../hooks/useWebSocket';
 import { useToast } from '../components/Toast';
 import { IconSwitchCam } from '../components/ActionIcons';
 import { getFaceErrorMessage, shouldStopFaceCapture } from '../utils/faceErrors';
+import { getAuthRole, getAuthUsername } from '../utils/authSession';
 import './ScanPage.css';
 
 function IconScan(props) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>; }
@@ -24,7 +25,7 @@ function IconCalendar(props) { return <svg viewBox="0 0 24 24" fill="none" strok
 
 export default function ScanPage() {
     const toast = useToast();
-    const role = localStorage.getItem('role');
+    const role = getAuthRole();
     const webcamRef = useRef(null);
     const canvasRef = useRef(null);
     const streamRef = useRef(null);
@@ -247,7 +248,7 @@ async function loadAttendanceStats() {
         if (captureActiveRef.current || trainingActiveRef.current) return;
 
         if (data.recognized) {
-            const loggedInUsername = localStorage.getItem('username');
+            const loggedInUsername = getAuthUsername();
 
             if (role !== 'ADMIN' && data.username && data.username.toLowerCase() !== (loggedInUsername || '').toLowerCase()) {
                 lastFoundRef.current = false;

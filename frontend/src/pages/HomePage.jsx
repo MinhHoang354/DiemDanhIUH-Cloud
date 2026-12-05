@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
 import './Home.css';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { getAuthRole, getAuthToken } from '../utils/authSession';
 
 const Icon = ({ type }) => {
   const paths = {
@@ -19,7 +21,7 @@ const Icon = ({ type }) => {
 };
 
 const FEATURES = [
-  ['face', 'Nhận diện khuôn mặt', 'Sử dụng DeepFace và Facenet để so sánh khuôn mặt với dữ liệu sinh viên đã đăng ký.'],
+  ['face', 'Nhận diện khuôn mặt', 'Sử dụng mô hình ArcFace 512-dim kết hợp YuNet để xác thực khuôn mặt nhanh và chính xác.'],
   ['class', 'Quản lý lớp học', 'Quản lý lớp, sinh viên và tài khoản được liên kết trên cùng một hệ thống.'],
   ['calendar', 'Lịch điểm danh', 'Tạo lịch định kỳ theo lớp học, ngày trong tuần, thời gian và địa điểm.'],
   ['session', 'Buổi điểm danh', 'Tạo, mở và đóng từng buổi điểm danh để sinh viên ghi nhận hiện diện đúng lớp.'],
@@ -55,6 +57,11 @@ function FaceScanVisual() {
 }
 
 export default function Home() {
+  const token = getAuthToken();
+  const role = getAuthRole();
+  const entryPath = token ? (role === 'ADMIN' ? '/admin/dashboard' : '/scan') : '/login';
+  const entryLabel = token ? (role === 'ADMIN' ? 'Vào trang quản trị' : 'Điểm danh ngay') : 'Vào hệ thống';
+
   return <div className="hm">
     <Header/>
     <main>
@@ -63,8 +70,8 @@ export default function Home() {
         <div className="hm-hero__content">
           <div className="hm-hero__badge">Hệ thống điểm danh IUH</div>
           <h1 className="hm-hero__title">Điểm danh khuôn mặt<br/><span className="hm-hero__title-accent">nhanh chóng, quản lý tập trung</span></h1>
-          <p className="hm-hero__desc">Hệ thống hỗ trợ sinh viên điểm danh bằng khuôn mặt, đồng thời giúp quản trị viên quản lý lớp học, lịch học, buổi điểm danh và theo dõi kết quả trên một nền tảng thống nhất.</p>
-          <div className="hm-hero__actions"><a href="/login" className="hm-btn hm-btn--primary">Vào hệ thống <span aria-hidden="true">→</span></a><a href="#how" className="hm-btn hm-btn--ghost">Xem quy trình</a></div>
+          <p className="hm-hero__desc">Hệ thống hỗ trợ sinh viên điểm danh bằng khuôn mặt, đồng thời giúp giảng viên và quản trị viên quản lý lớp học, lịch học, buổi điểm danh và theo dõi kết quả trên một nền tảng thống nhất.</p>
+          <div className="hm-hero__actions"><Link to={entryPath} className="hm-btn hm-btn--primary">{entryLabel} <span aria-hidden="true">→</span></Link><a href="#how" className="hm-btn hm-btn--ghost">Xem quy trình</a></div>
           <div className="hm-hero__trust"><span>Quản lý theo lớp</span><span>Cập nhật thời gian thực</span><span>Theo dõi lịch sử</span></div>
         </div>
         <div className="hm-hero__visual"><FaceScanVisual/></div>
@@ -80,7 +87,7 @@ export default function Home() {
         <div className="hm-steps">{STEPS.map(([num, icon, title, desc], i) => <article key={num} className="hm-step"><div className="hm-step__num">{num}</div><div className="hm-step__icon"><Icon type={icon}/></div><h3 className="hm-step__title">{title}</h3><p className="hm-step__desc">{desc}</p>{i < STEPS.length - 1 && <div className="hm-step__arrow">→</div>}</article>)}</div>
       </section>
 
-      <section className="hm-cta"><div className="hm-cta__inner"><div className="hm-cta__icon"><Icon type="face"/></div><h2 className="hm-cta__title">Sẵn sàng bắt đầu điểm danh?</h2><p className="hm-cta__desc">Đăng nhập để tham gia lớp học, đăng ký khuôn mặt và điểm danh theo buổi học.</p><a href="/login" className="hm-btn hm-btn--white">Vào hệ thống ngay <span aria-hidden="true">→</span></a></div></section>
+      <section className="hm-cta"><div className="hm-cta__inner"><div className="hm-cta__icon"><Icon type="face"/></div><h2 className="hm-cta__title">Sẵn sàng bắt đầu điểm danh?</h2><p className="hm-cta__desc">Đăng nhập để tham gia lớp học, đăng ký khuôn mặt và điểm danh theo buổi học.</p><Link to={entryPath} className="hm-btn hm-btn--white">{entryLabel} <span aria-hidden="true">→</span></Link></div></section>
     </main>
     <Footer/>
   </div>;

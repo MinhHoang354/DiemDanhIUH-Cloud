@@ -5,7 +5,7 @@ import Footer from './Footer';
 import OverflowMarqueeText from './OverflowMarqueeText';
 import api from '../api/axios';
 import { useToast } from './Toast';
-import { clearAuthStorage } from '../utils/authSession';
+import { clearAuthStorage, getAuthEmail, getAuthFullName, getAuthRole, getAuthUsername, isRootAdmin } from '../utils/authSession';
 import { getApiOrigin } from '../utils/serverConfig';
 import { IconCameraSm } from './ActionIcons';
 import './Profile.css';
@@ -28,9 +28,10 @@ export default function Profile() {
   const navigate = useNavigate();
   const avatarInputRef = useRef(null);
   const [account, setAccount] = useState({
-    username: localStorage.getItem('username') || 'User',
-    email: localStorage.getItem('email') || '',
-    role: localStorage.getItem('role') || 'USER',
+    username: getAuthUsername() || 'User',
+    fullName: getAuthFullName() || '',
+    email: getAuthEmail() || '',
+    role: getAuthRole() || 'USER',
   });
   const [subject, setSubject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,22 +47,27 @@ export default function Profile() {
       setLoading(true);
       try {
         const userRes = await api.get('/users/me/info');
+        const nextRole = userRes.data?.role || account.role;
         if (!cancelled) {
           const next = {
             username: userRes.data?.username || account.username,
+            fullName: userRes.data?.fullName || account.fullName || '',
             email: userRes.data?.email || '',
-            role: userRes.data?.role || account.role,
+            role: nextRole,
           };
           setAccount(next);
-          localStorage.setItem('username', next.username);
-          localStorage.setItem('email', next.email);
+          sessionStorage.setItem('username', next.username);
+          sessionStorage.setItem('fullName', next.fullName);
+          sessionStorage.setItem('email', next.email);
         }
-        try {
-          const subjectRes = await api.get('/subjects/me');
-          if (!cancelled) setSubject(subjectRes.data);
-        } catch (err) {
-          if (err.response?.status !== 404 && !cancelled) {
-            toast.error(err.response?.data?.message || 'Không tải được hồ sơ sinh viên.');
+        if (nextRole !== 'ADMIN') {
+          try {
+            const subjectRes = await api.get('/subjects/me');
+            if (!cancelled) setSubject(subjectRes.data);
+          } catch (err) {
+            if (err.response?.status !== 404 && !cancelled) {
+              toast.error(err.response?.data?.message || 'Không tải được hồ sơ sinh viên.');
+            }
           }
         }
       } catch (err) {
@@ -193,9 +199,10 @@ export default function Profile() {
                 </>
               ) : account.role === 'ADMIN' ? (
                 <div className="profile-readonly-grid">
+                  <Row label="Họ và tên" value={account.fullName} />
                   <Row label="Tên đăng nhập" value={account.username} />
                   <Row label="Email" value={account.email} />
-                  <Row label="Vai trò" value="Giảng viên / Quản trị hệ thống" />
+                  <Row label="Vai trò" value={isRootAdmin() ? 'Quản trị hệ thống' : 'Giảng viên'} />
                 </div>
               ) : <p className="profile-muted">Tài khoản này chưa liên kết hồ sơ sinh viên.</p>}
             </section>

@@ -12,9 +12,11 @@ const PAGE_SIZE = 12;
 const validate = (f) => {
     if (!f.fullName?.trim())    return 'Họ tên không được để trống!';
     if (!f.studentCode?.trim()) return 'Mã sinh viên không được để trống!';
-    if (f.phone && !/^0[0-9]{9}$/.test(f.phone))
-        return 'SĐT không hợp lệ (10 số, bắt đầu 0)!';
-    if (f.email && !/^[\w.]+@[\w.]+\.[a-z]{2,}$/.test(f.email))
+    if (!/^\d{8}$/.test(f.studentCode.trim()))
+        return 'Mã sinh viên phải gồm đúng 8 chữ số!';
+    if (f.phone && !/^[0-9]+$/.test(f.phone.trim()))
+        return 'Số điện thoại chỉ được chứa chữ số!';
+    if (f.email && !/^[A-Za-z0-9+_.-]+@(.+)$/.test(f.email.trim()))
         return 'Email không hợp lệ!';
     return null;
 };
@@ -416,8 +418,8 @@ export default function SubjectsPage() {
                                 value={form.fullName} onChange={e => set('fullName', e.target.value)}/>
                         </div>
                         <div className="ap-form-field">
-                            <label className="ap-label">Mã sinh viên *</label>
-                            <input className="ap-input" placeholder="SV001"
+                            <label className="ap-label">Mã sinh viên (8 chữ số) *</label>
+                            <input className="ap-input" placeholder="VD: 22662381" maxLength={8} inputMode="numeric"
                                 value={form.studentCode} onChange={e => set('studentCode', e.target.value)}/>
                         </div>
                         <div className="ap-form-field">

@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import './Header.css';
 import NotificationPanel from './NotificationPanel';
 import api from '../api/axios';
-import { clearAuthStorage } from '../utils/authSession';
+import { clearAuthStorage, getAuthRole, getAuthUsername, isRootAdmin } from '../utils/authSession';
 import { getApiOrigin } from '../utils/serverConfig';
 
 function IconHome() {
@@ -97,8 +97,9 @@ export default function Header({ onLogout }) {
   const [avatarUrl, setAvatarUrl] = useState(null);
   const menuRef = useRef(null);
 
-  const username = localStorage.getItem('username') || 'User';
-  const role = localStorage.getItem('role') || 'USER';
+  const username = getAuthUsername() || 'User';
+  const role = getAuthRole() || 'USER';
+  const roleDisplay = role === 'ADMIN' ? (isRootAdmin() ? 'Quản trị hệ thống' : 'Giảng viên') : 'Sinh viên';
   const initials = username.slice(0, 2).toUpperCase();
 
   const isActive = (path) => {
@@ -109,14 +110,18 @@ export default function Header({ onLogout }) {
 
  const isNotificationsPage = location.pathname === '/user/notifications';
 
-  // Lấy avatar của user đang đăng nhập (nếu có liên kết Subject)
+  // Lấy avatar của user đang đăng nhập (chỉ áp dụng với tài khoản sinh viên có hồ sơ Subject)
   useEffect(() => {
+    if (role === 'ADMIN') {
+      setAvatarUrl(null);
+      return;
+    }
     let cancelled = false;
     api.get('/subjects/me/avatar')
       .then(res => { if (!cancelled) setAvatarUrl(res.data?.avatarUrl || null); })
       .catch(() => { if (!cancelled) setAvatarUrl(null); });
     return () => { cancelled = true; };
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -153,6 +158,7 @@ const navLinks = [
     ...(role !== 'ADMIN' ? [{ to: '/my-classes', label: 'Lớp của tôi', icon: <IconSchool /> }] : []),
     ...(role !== 'ADMIN' ? [{ to: '/attendance-history', label: 'Lịch sử', icon: <IconHistory /> }] : []),
     ...(role === 'ADMIN' ? [{ to: '/admin/dashboard', label: 'Quản trị', icon: <IconDashboard /> }] : []),
+    ...(role === 'ADMIN' ? [{ to: '/scan', label: 'Quét mặt', icon: <IconScan /> }] : []),
 ]; 
 
   const toggleNotification = () => {
@@ -206,7 +212,7 @@ const navLinks = [
             </div>
             <div className="header__user-info">
               <div className="header__user-name">{username}</div>
-              <div className="header__user-role">{role}</div>
+              <div className="header__user-role">{roleDisplay}</div>
             </div>
             <IconChevron />
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
+import { getAuthFullName, getAuthUsername } from '../utils/authSession';
 import './DashboardOverview.css';
 
 const STAT_CONFIG = [
@@ -40,7 +41,7 @@ const DONUT_R    = 46;
 const DONUT_CIRC = 2 * Math.PI * DONUT_R; // ≈ 289.03, khớp với bán kính vòng tròn SVG bên dưới
 
 export default function DashboardOverview() {
-    const username = localStorage.getItem('username') || 'Admin';
+    const username = getAuthFullName() || getAuthUsername() || 'Giảng viên';
     const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
     const [stats, setStats]     = useState(EMPTY_STATS);

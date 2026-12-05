@@ -24,7 +24,7 @@ export default function FaceDataSection({
                 <button
                     type="button"
                     className="ap-btn face-data-delete"
-                    disabled={loading || deleting || imageCount === 0}
+                    disabled={loading || deleting || (!faceData?.isTrained && imageCount === 0)}
                     onClick={onDelete}
                 >
                     {deleting ? 'Đang xóa...' : 'Xóa dữ liệu khuôn mặt'}

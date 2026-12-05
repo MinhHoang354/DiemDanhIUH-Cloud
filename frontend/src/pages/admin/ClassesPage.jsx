@@ -4,6 +4,7 @@ import { useToast } from '../../components/Toast';
 import './ClassesPage.css';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { IconEye, IconUsers, IconEdit, IconTrash } from '../../components/ActionIcons';
+import { getAuthFullName } from '../../utils/authSession';
 
 const PAGE_SIZE = 6;
 
@@ -160,7 +161,7 @@ export default function ClassesPage() {
     }, [candidateOpen, candidateQ, candidatePage, memberClass]);
 
     const openAdd  = () => {
-        const defaultTeacher = localStorage.getItem('fullName') || '';
+        const defaultTeacher = getAuthFullName() || '';
         const teacherVal = defaultTeacher && defaultTeacher.toLowerCase() !== 'admin' ? defaultTeacher : '';
         setForm({ ...empty, teacher: teacherVal });
         setEditId(null); setError(''); setModal(true);

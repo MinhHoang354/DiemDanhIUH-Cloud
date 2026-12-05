@@ -23,9 +23,35 @@ function initializeTabAuth() {
   sessionStorage.setItem(TAB_AUTH_INITIALIZED_KEY, '1');
 }
 
+export function getAuthValue(key, fallback = '') {
+  initializeTabAuth();
+  const val = sessionStorage.getItem(key);
+  return val !== null && val !== '' ? val : fallback;
+}
+
 export function getAuthToken() {
   initializeTabAuth();
   return sessionStorage.getItem('token');
+}
+
+export function getAuthRole() {
+  return getAuthValue('role', 'USER');
+}
+
+export function getAuthUsername() {
+  return getAuthValue('username', '');
+}
+
+export function getAuthFullName() {
+  return getAuthValue('fullName', '');
+}
+
+export function getAuthEmail() {
+  return getAuthValue('email', '');
+}
+
+export function isRootAdmin() {
+  return getAuthRole() === 'ADMIN' && getAuthUsername().toLowerCase() === 'admin';
 }
 
 export function saveAuthSession(data) {

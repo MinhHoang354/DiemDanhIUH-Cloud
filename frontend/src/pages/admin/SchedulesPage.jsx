@@ -138,7 +138,8 @@ export default function SchedulesPage() {
     }, [search, classId, page, trigger]);
 
     const openAdd = () => {
-        setForm({ ...empty }); setEditId(null); setError(''); setModal(true);
+        setForm({ ...empty, classRoomId: classes[0]?.id ? String(classes[0].id) : '' });
+        setEditId(null); setError(''); setModal(true);
     };
 
     const openEdit = (s) => {
@@ -159,6 +160,7 @@ export default function SchedulesPage() {
 
     const submit = async () => {
         if (!form.name?.trim())   { setError('Tên lịch không được để trống!');  return; }
+        if (!form.classRoomId)    { setError('Vui lòng chọn lớp học cho lịch điểm danh!'); return; }
         if (!form.dayOfWeek)      { setError('Vui lòng chọn ngày trong tuần!'); return; }
         if (!form.startTime)      { setError('Giờ bắt đầu không được để trống!'); return; }
         if (!form.validFrom)      { setError('Ngày bắt đầu không được để trống!'); return; }
@@ -357,7 +359,7 @@ export default function SchedulesPage() {
                                 value={form.name} onChange={e => set('name', e.target.value)} />
                         </div>
                         <div className="sch-form-field">
-                            <label className="sch-label">Lớp học</label>
+                            <label className="sch-label">Lớp học *</label>
                             <select className="sch-input" value={form.classRoomId} onChange={e => set('classRoomId', e.target.value)}>
                                 <option value="">— Chọn lớp —</option>
                                 {classes.map(c => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
