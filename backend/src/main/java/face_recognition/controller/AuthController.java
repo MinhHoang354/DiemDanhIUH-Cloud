@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.*;
 import face_recognition.dto.request.RegisterRequest;
 import face_recognition.dto.request.RegisterTeacherRequest;
@@ -28,20 +30,20 @@ public class AuthController {
             AuthResponse response = authService.login(request);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest body) {
         try { return ResponseEntity.ok(userService.register(body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PostMapping("/register-teacher")
     public ResponseEntity<?> registerTeacher(@RequestBody RegisterTeacherRequest body) {
         try { return ResponseEntity.ok(userService.registerTeacher(body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping("/me")
@@ -50,7 +52,7 @@ public class AuthController {
             UserProfileResponse profile = authService.getProfile(principal.getName());
             return ResponseEntity.ok(profile);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

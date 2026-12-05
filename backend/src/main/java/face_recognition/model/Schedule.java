@@ -13,7 +13,8 @@ import java.time.LocalTime;
 @Table(name = "schedules")
 @SQLRestriction("is_deleted = false")
 public class Schedule {
-    @Id @GeneratedValue
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne

@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 
 import face_recognition.dto.request.BulkAddStudentsRequest;
 import face_recognition.dto.request.ClassRoomRequest;
@@ -36,7 +38,7 @@ public class ClassRoomController {
         try {
             return ResponseEntity.ok(classRoomService.getById(id));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -45,7 +47,7 @@ public class ClassRoomController {
         try {
             return ResponseEntity.ok(classRoomService.create(body));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -54,14 +56,14 @@ public class ClassRoomController {
         try {
             return ResponseEntity.ok(classRoomService.update(id, body));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
     @PostMapping("/{id}/regenerate-join-code")
     public ResponseEntity<?> regenerateJoinCode(@PathVariable Long id) {
         try { return ResponseEntity.ok(classRoomService.regenerateJoinCode(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping("/{classId}/students")
@@ -88,7 +90,7 @@ public class ClassRoomController {
             return ResponseEntity.ok(classEnrollmentService.adminAddStudentsBulk(
                     classId, body != null ? body.getSubjectIds() : null));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -98,7 +100,7 @@ public class ClassRoomController {
             ClassMemberResponse member = classEnrollmentService.adminAddStudent(classId, subjectId);
             return ResponseEntity.ok(Map.of("message", "Đã thêm sinh viên vào lớp.", "member", member));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -108,7 +110,7 @@ public class ClassRoomController {
             classEnrollmentService.adminKickStudent(classId, subjectId);
             return ResponseEntity.ok(Map.of("message", "Đã xóa sinh viên khỏi lớp."));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -118,7 +120,7 @@ public class ClassRoomController {
             classRoomService.delete(id);
             return ResponseEntity.ok(Map.of("message", "Đã xóa lớp học."));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

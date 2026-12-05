@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.service.PasswordResetService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +25,7 @@ public class PasswordResetController {
                     "maskedEmail", maskedEmail
             ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -33,7 +35,7 @@ public class PasswordResetController {
             String token = passwordResetService.verifyResetCode(body.get("username"), body.get("code"));
             return ResponseEntity.ok(Map.of("token", token));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -47,7 +49,7 @@ public class PasswordResetController {
             );
             return ResponseEntity.ok(Map.of("message", "Đặt lại mật khẩu thành công!"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

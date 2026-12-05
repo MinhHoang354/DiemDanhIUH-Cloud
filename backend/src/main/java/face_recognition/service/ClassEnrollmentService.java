@@ -220,6 +220,11 @@ public class ClassEnrollmentService {
                     .map(ClassRoom::getId)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));
         }
+        if (id == null && request.getJoinCode() != null && !request.getJoinCode().isBlank()) {
+            id = classRoomRepository.findByJoinCodeIgnoreCase(request.getJoinCode().trim())
+                    .map(ClassRoom::getId)
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học với mã tham gia này."));
+        }
         if (id == null) throw new RuntimeException("Không tìm thấy lớp học.");
         return classRoomRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học."));

@@ -41,6 +41,8 @@ public class ScheduleService {
     private final SubjectRepository subjectRepository;
     private final TeacherScopeService scopeService;
 
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private static final Map<DayOfWeek, String> DAY_LABELS = Map.of(
             DayOfWeek.MONDAY,    "Thứ 2",
             DayOfWeek.TUESDAY,   "Thứ 3",
@@ -113,7 +115,8 @@ public class ScheduleService {
 
     @Scheduled(cron = "0 1 0 * * *")
     public void generateSessionsForToday() {
-        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now(VN_ZONE);
+        LocalDate today = now.toLocalDate();
         DayOfWeek todayDw = today.getDayOfWeek();
 
         List<Schedule> schedules = scheduleRepository
@@ -126,6 +129,7 @@ public class ScheduleService {
             LocalDateTime start = LocalDateTime.of(today, s.getStartTime());
             LocalDateTime end = s.getEndTime() != null
                     ? LocalDateTime.of(today, s.getEndTime()) : null;
+            if (end != null && end.isBefore(now)) continue;
 
             boolean exists = sessionRepository.findAll().stream().anyMatch(ses ->
                     ses.getClassRoom() != null
@@ -138,6 +142,10 @@ public class ScheduleService {
 
             if (!exists) {
                 ClassRoom room = s.getClassRoom();
+                AttendanceSession.SessionStatus initialStatus =
+                        (!now.isBefore(start) && (end == null || !now.isAfter(end)))
+                                ? AttendanceSession.SessionStatus.OPEN
+                                : AttendanceSession.SessionStatus.PENDING;
                 AttendanceSession session = AttendanceSession.builder()
                         .name(buildSessionName(s, today))
                         .location(s.getLocation())
@@ -148,7 +156,7 @@ public class ScheduleService {
                         .classRoomCodeSnapshot(room != null ? room.getCode() : null)
                         .classRoomNameSnapshot(room != null ? room.getName() : null)
                         .createdBy(room != null ? room.getOwner() : null)
-                        .status(AttendanceSession.SessionStatus.PENDING)
+                        .status(initialStatus)
                         .build();
                 sessionRepository.save(session);
                 log.info("Auto-generated session: {} for class {}", session.getName(),
@@ -159,7 +167,8 @@ public class ScheduleService {
 
     public int generateForNextDays(int days) {
         int count = 0;
-        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now(VN_ZONE);
+        LocalDate today = now.toLocalDate();
         Long ownerId = scopeService.scopedOwnerIdOrNull();
 
         for (int i = 0; i < days; i++) {
@@ -179,6 +188,10 @@ public class ScheduleService {
                 if (s.getValidFrom() != null && date.isBefore(s.getValidFrom())) continue;
                 if (s.getValidTo() != null && date.isAfter(s.getValidTo())) continue;
 
+                LocalDateTime start = LocalDateTime.of(date, s.getStartTime());
+                LocalDateTime end = s.getEndTime() != null ? LocalDateTime.of(date, s.getEndTime()) : null;
+                if (end != null && end.isBefore(now)) continue;
+
                 String sessionName = buildSessionName(s, date);
                 boolean exists = sessionRepository.findAll().stream().anyMatch(ses ->
                         ses.getName().equals(sessionName)
@@ -191,17 +204,21 @@ public class ScheduleService {
 
                 if (!exists) {
                     ClassRoom room = s.getClassRoom();
+                    AttendanceSession.SessionStatus initialStatus =
+                            (!now.isBefore(start) && (end == null || !now.isAfter(end)))
+                                    ? AttendanceSession.SessionStatus.OPEN
+                                    : AttendanceSession.SessionStatus.PENDING;
                     sessionRepository.save(AttendanceSession.builder()
                             .name(sessionName)
                             .location(s.getLocation())
-                            .startTime(LocalDateTime.of(date, s.getStartTime()))
-                            .endTime(s.getEndTime() != null ? LocalDateTime.of(date, s.getEndTime()) : null)
+                            .startTime(start)
+                            .endTime(end)
                             .classRoom(room)
                             .classRoomIdSnapshot(room != null ? room.getId() : null)
                             .classRoomCodeSnapshot(room != null ? room.getCode() : null)
                             .classRoomNameSnapshot(room != null ? room.getName() : null)
                             .createdBy(room != null ? room.getOwner() : null)
-                            .status(AttendanceSession.SessionStatus.PENDING)
+                            .status(initialStatus)
                             .build());
                     count++;
                 }
@@ -259,6 +276,8 @@ public class ScheduleService {
             throw new RuntimeException("Ngày trong tuần không được để trống!");
         if (r.getStartTime() == null)
             throw new RuntimeException("Giờ bắt đầu không được để trống!");
+        if (r.getEndTime() != null && !r.getEndTime().isAfter(r.getStartTime()))
+            throw new RuntimeException("Giờ kết thúc phải sau giờ bắt đầu!");
         if (r.getValidFrom() == null)
             throw new RuntimeException("Ngày bắt đầu hiệu lực không được để trống!");
         if (r.getValidTo() != null && r.getValidFrom() != null

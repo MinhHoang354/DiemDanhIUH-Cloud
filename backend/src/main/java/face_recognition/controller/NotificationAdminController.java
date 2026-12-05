@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.notification.*;
 import face_recognition.dto.response.WarnedNotificationSendResponse;
 import face_recognition.model.AutoNotificationConfig;
@@ -29,7 +31,7 @@ public class NotificationAdminController {
         try {
             return org.springframework.http.ResponseEntity.ok(notificationAdminService.updateStatus(id, req.getIsActive()));
         } catch (Exception e) {
-            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -49,7 +51,7 @@ public class NotificationAdminController {
             String createdBy = authentication != null ? authentication.getName() : "ADMIN";
             return org.springframework.http.ResponseEntity.ok(notificationAdminService.createAndSend(req, createdBy));
         } catch (Exception e) {
-            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -59,7 +61,7 @@ public class NotificationAdminController {
             notificationAdminService.deleteNotification(id);
             return org.springframework.http.ResponseEntity.ok(java.util.Map.of("message", "Đã xóa thông báo."));
         } catch (Exception e) {
-            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 

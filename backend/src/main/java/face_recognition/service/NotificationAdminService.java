@@ -132,12 +132,21 @@ public class NotificationAdminService {
 
     @Transactional
     public NotificationAdminResponse createAndSend(CreateNotificationRequest req, String createdBy) {
+        if (req == null || req.getTitle() == null || req.getTitle().isBlank()) {
+            throw new IllegalArgumentException("Tiêu đề thông báo không được để trống!");
+        }
+        if (req.getContent() == null || req.getContent().isBlank()) {
+            throw new IllegalArgumentException("Nội dung thông báo không được để trống!");
+        }
+        if (req.getTarget() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn đối tượng nhận thông báo!");
+        }
         User caller = scopeService.currentUserOrNull(null);
         Long ownerId = (caller != null && scopeService.isLecturer(caller)) ? caller.getId() : null;
 
         Notification notification = Notification.builder()
-                .title(req.getTitle())
-                .content(req.getContent())
+                .title(req.getTitle().trim())
+                .content(req.getContent().trim())
                 .type(req.getType() != null ? req.getType() : NotificationType.INFO)
                 .target(req.getTarget())
                 .createdBy(createdBy)
@@ -303,8 +312,14 @@ public class NotificationAdminService {
     @Transactional
     public AutoNotificationConfig updateConfig(AutoNotificationConfigRequest req) {
         AutoNotificationConfig cfg = getOrCreateConfig();
-        if (req.getWarningThreshold() != null) cfg.setWarningThreshold(req.getWarningThreshold());
-        if (req.getAutoSendThreshold() != null) cfg.setAutoSendThreshold(req.getAutoSendThreshold());
+        if (req.getWarningThreshold() != null) {
+            if (req.getWarningThreshold() < 1) throw new IllegalArgumentException("Ngưỡng cảnh báo phải lớn hơn hoặc bằng 1!");
+            cfg.setWarningThreshold(req.getWarningThreshold());
+        }
+        if (req.getAutoSendThreshold() != null) {
+            if (req.getAutoSendThreshold() < 1) throw new IllegalArgumentException("Ngưỡng tự động gửi phải lớn hơn hoặc bằng 1!");
+            cfg.setAutoSendThreshold(req.getAutoSendThreshold());
+        }
         if (req.getEnabled() != null) cfg.setEnabled(req.getEnabled());
         if (req.getMessageTemplate() != null) cfg.setMessageTemplate(req.getMessageTemplate());
         return configRepository.save(cfg);

@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.response.AttendanceStatsResponse;
 import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.request.SessionRequest;
@@ -27,7 +29,7 @@ public class SessionController {
             int closed = sessionService.closeExpiredSessions();
             return ResponseEntity.ok(Map.of("closed", closed));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -54,13 +56,13 @@ public class SessionController {
     @GetMapping("/active/me")
     public ResponseEntity<?> getMyActive(Authentication authentication) {
         try { return ResponseEntity.ok(sessionService.getMyActiveSessions(authentication.getName())); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping("/active")
     public ResponseEntity<?> getActive(@RequestParam Long classRoomId) {
         try { return ResponseEntity.ok(sessionService.getActiveSessions(classRoomId)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping
@@ -81,42 +83,42 @@ public class SessionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "30") int size) {
         try { return ResponseEntity.ok(sessionService.getSessionRoster(id, search, status, page, size)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Long id) {
         try { return ResponseEntity.ok(sessionService.getById(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody SessionRequest body, Authentication auth) {
         try { return ResponseEntity.ok(sessionService.create(body, auth)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody SessionRequest body) {
         try { return ResponseEntity.ok(sessionService.update(id, body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PutMapping("/{id}/open")
     public ResponseEntity<?> open(@PathVariable Long id) {
         try { return ResponseEntity.ok(sessionService.open(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PutMapping("/{id}/close")
     public ResponseEntity<?> close(@PathVariable Long id) {
         try { return ResponseEntity.ok(sessionService.close(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         try { sessionService.delete(id); return ResponseEntity.ok(Map.of("message", "Xóa thành công!")); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 }

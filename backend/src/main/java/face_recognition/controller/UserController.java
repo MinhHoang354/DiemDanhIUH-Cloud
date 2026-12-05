@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.request.ChangeEmailRequest;
 import face_recognition.dto.request.ChangePasswordRequest;
 import face_recognition.dto.request.ChangeUsernameRequest;
@@ -39,7 +41,7 @@ public class UserController {
             UserResponse res = userService.changeEmail(authentication.getName(), body.getNewEmail());
             return ResponseEntity.ok(res);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -50,7 +52,7 @@ public class UserController {
                     .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
             return ResponseEntity.ok(userService.toDTO(user));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -61,7 +63,7 @@ public class UserController {
             userService.changePassword(authentication.getName(), body);
             return ResponseEntity.ok(Map.of("message", "Đổi mật khẩu thành công!"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
     @PutMapping("/change-username")
@@ -71,19 +73,19 @@ public class UserController {
             UserResponse res = userService.changeUsername(authentication.getName(), body.getNewUsername());
             return ResponseEntity.ok(res);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest body) {
         try { return ResponseEntity.ok(userService.register(body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PostMapping("/register-teacher")
     public ResponseEntity<?> registerTeacher(@RequestBody RegisterTeacherRequest body) {
         try { return ResponseEntity.ok(userService.registerTeacher(body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping("/me")
@@ -97,7 +99,7 @@ public class UserController {
             ).orElseThrow(() -> new RuntimeException("Tài khoản chưa liên kết với sinh viên!"));
             return ResponseEntity.ok(subjectService.toDTO(subject));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -115,7 +117,7 @@ public class UserController {
             userService.lockUser(id);
             return ResponseEntity.ok(Map.of("message", "Đã khóa tài khoản!"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -125,14 +127,14 @@ public class UserController {
             userService.unlockUser(id);
             return ResponseEntity.ok(Map.of("message", "Đã mở khóa!"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
     @PutMapping("/{id}/reset-password")
     public ResponseEntity<?> resetPassword(@PathVariable Long id, @RequestBody AdminResetPasswordRequest body) {
         try { userService.adminResetPassword(id, body); return ResponseEntity.ok(Map.of("message", "Đặt lại mật khẩu thành công!")); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @DeleteMapping("/{id}")
@@ -141,7 +143,7 @@ public class UserController {
             String message = userService.delete(id);
             return ResponseEntity.ok(Map.of("message", message));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

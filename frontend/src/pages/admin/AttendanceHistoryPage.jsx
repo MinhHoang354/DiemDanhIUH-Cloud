@@ -14,8 +14,9 @@ const STATUS_MAP = {
 
 const STAT_ITEMS = [
     { key: 'present', label: 'Có mặt',   color: '#2e7d32' },
-    { key: 'absent',  label: 'Vắng mặt', color: '#c62828' },
+    { key: 'late',    label: 'Đi trễ',   color: '#e65100' },
     { key: 'excused', label: 'Có phép',  color: '#1565c0' },
+    { key: 'absent',  label: 'Vắng mặt', color: '#c62828' },
 ];
 
 const currentYear = new Date().getFullYear();

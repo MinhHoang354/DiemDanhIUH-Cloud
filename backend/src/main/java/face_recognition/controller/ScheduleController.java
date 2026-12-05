@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.response.PagedResponse;
 import face_recognition.dto.request.ScheduleRequest;
 import face_recognition.dto.response.ScheduleResponse;
@@ -20,7 +22,7 @@ public class ScheduleController {
     @GetMapping("/me")
     public ResponseEntity<?> getMySchedules(Authentication authentication) {
         try { return ResponseEntity.ok(scheduleService.getMySchedules(authentication.getName())); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @GetMapping
@@ -35,31 +37,31 @@ public class ScheduleController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Long id) {
         try { return ResponseEntity.ok(scheduleService.getById(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ScheduleRequest body) {
         try { return ResponseEntity.ok(scheduleService.create(body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ScheduleRequest body) {
         try { return ResponseEntity.ok(scheduleService.update(id, body)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         try { scheduleService.delete(id); return ResponseEntity.ok(Map.of("message", "Đã xóa!")); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PutMapping("/{id}/toggle")
     public ResponseEntity<?> toggle(@PathVariable Long id) {
         try { return ResponseEntity.ok(scheduleService.toggleActive(id)); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e))); }
     }
 
     @PostMapping("/generate")
@@ -71,7 +73,7 @@ public class ScheduleController {
                     "count", count
             ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

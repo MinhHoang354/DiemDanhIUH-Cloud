@@ -163,7 +163,9 @@ export default function SchedulesPage() {
         if (!form.classRoomId)    { setError('Vui lòng chọn lớp học cho lịch điểm danh!'); return; }
         if (!form.dayOfWeek)      { setError('Vui lòng chọn ngày trong tuần!'); return; }
         if (!form.startTime)      { setError('Giờ bắt đầu không được để trống!'); return; }
+        if (form.endTime && form.endTime <= form.startTime) { setError('Giờ kết thúc phải sau giờ bắt đầu!'); return; }
         if (!form.validFrom)      { setError('Ngày bắt đầu không được để trống!'); return; }
+        if (form.validTo && form.validTo < form.validFrom) { setError('Ngày kết thúc phải sau ngày bắt đầu!'); return; }
 
         const payload = {
             name:        form.name,

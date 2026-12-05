@@ -1,5 +1,7 @@
 package face_recognition.controller;
 
+import face_recognition.config.ApiErrorSanitizer;
+
 import face_recognition.dto.request.SubjectRequest;
 import face_recognition.dto.request.SubjectProfileRequest;
 import face_recognition.dto.response.PagedResponse;
@@ -41,7 +43,7 @@ public class SubjectController {
             avatarBody.put("avatarUrl", avatarUrl);
             return ResponseEntity.ok(avatarBody);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -53,7 +55,7 @@ public class SubjectController {
         try {
             return ResponseEntity.ok(subjectService.uploadAvatar(id, file));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -64,7 +66,7 @@ public class SubjectController {
             subjectService.deleteAvatar(id);
             return ResponseEntity.ok(Map.of("message", "Đã xóa ảnh đại diện!"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -73,7 +75,7 @@ public class SubjectController {
         try {
             return ResponseEntity.ok(subjectService.updateOwnProfile(authentication.getName(), body));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -87,7 +89,7 @@ public class SubjectController {
                     .orElseThrow(() -> new RuntimeException("Tài khoản chưa liên kết sinh viên!"));
             return ResponseEntity.ok(subjectService.toDTO(subject));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -107,7 +109,7 @@ public class SubjectController {
         try {
             return ResponseEntity.ok(subjectService.getById(id));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -116,7 +118,7 @@ public class SubjectController {
         try {
             return ResponseEntity.ok(subjectService.create(body));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -125,7 +127,7 @@ public class SubjectController {
         try {
             return ResponseEntity.ok(subjectService.update(id, body));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 
@@ -135,7 +137,7 @@ public class SubjectController {
             String message = faceDataService.deleteSubject(id, authentication);
             return ResponseEntity.ok(Map.of("message", message));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorSanitizer.friendlyMessage(e)));
         }
     }
 }

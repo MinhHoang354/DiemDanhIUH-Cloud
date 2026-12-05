@@ -644,15 +644,6 @@ async function loadAttendanceStats() {
         setIsCapturing(false);
     };
 
-    const handleTrain = async () => {
-        try {
-            const res = await api.post('/face/train');
-            toast.success(res.data.message || 'Train thành công!');
-        } catch {
-            toast.error('Train thất bại');
-        }
-    };
-
     const switchMode = m => {
         stopCapture();
         stopScan();

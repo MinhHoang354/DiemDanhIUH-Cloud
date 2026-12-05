@@ -28,6 +28,8 @@ public interface ClassRoomRepository extends
 
     Optional<ClassRoom> findByCodeIgnoreCase(String code);
 
+    Optional<ClassRoom> findByJoinCodeIgnoreCase(String joinCode);
+
     @Query("select c.id from ClassRoom c where c.owner.id = :ownerId")
     java.util.List<Long> findIdsByOwnerId(@Param("ownerId") Long ownerId);
 
