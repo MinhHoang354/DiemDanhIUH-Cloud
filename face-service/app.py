@@ -26,7 +26,8 @@ ARCFACE_PATH = MODEL_DIR / "w600k_mbf.onnx"
 INTERNAL_KEY = os.getenv("FACE_SERVICE_INTERNAL_KEY", "iuh-cloud-internal-key-2026").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 MIN_TRAIN_IMAGES = int(os.getenv("FACE_MIN_TRAIN_IMAGES", "50"))
-MIN_FACE_SIZE_PX = int(os.getenv("FACE_MIN_FACE_SIZE_PX", "70"))
+MIN_FACE_SIZE_PX = int(os.getenv("FACE_MIN_FACE_SIZE_PX", "52"))
+YUNET_SCORE_THRESHOLD = float(os.getenv("FACE_DETECT_SCORE_THRESHOLD", "0.60"))
 
 # InsightFace ArcFace 512-dim cosine similarity thresholds (WebFace600K)
 ARCFACE_MATCH_SIM = float(os.getenv("ARCFACE_MATCH_SIM", "0.45"))
@@ -57,6 +58,11 @@ app.add_middleware(
 
 class ImageRequest(BaseModel):
     image: str
+    subjectLabel: int | None = None
+
+
+class BatchImageRequest(BaseModel):
+    images: list[str]
     subjectLabel: int | None = None
 
 
@@ -184,7 +190,7 @@ class FaceStore:
         if not YUNET_PATH.exists() or not ARCFACE_PATH.exists():
             raise RuntimeError(f"ONNX models missing in {MODEL_DIR}")
         self.detector = cv2.FaceDetectorYN.create(
-            str(YUNET_PATH), "", (320, 320), score_threshold=0.72, nms_threshold=0.3, top_k=50
+            str(YUNET_PATH), "", (320, 320), score_threshold=YUNET_SCORE_THRESHOLD, nms_threshold=0.3, top_k=50
         )
         self.net = cv2.dnn.readNetFromONNX(str(ARCFACE_PATH))
 
@@ -429,6 +435,82 @@ def collect_face(req: ImageRequest):
         "quality": {
             "sharpness": round(info["sharpness"], 2),
             "lightingEnhanced": info["lightingEnhanced"],
+        },
+    }
+
+
+@app.post("/collect-batch", dependencies=[Depends(verify_internal_key)])
+def collect_face_batch(req: BatchImageRequest):
+    label = validate_label(req.subjectLabel)
+    if not req.images:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_IMAGE", "message": "Danh sách ảnh trống."},
+        )
+
+    batch = req.images[:10]
+    accepted = 0
+    rejected = 0
+    last_err_code = "FACE_NOT_FOUND"
+    last_err_msg = "Không phát hiện khuôn mặt trong khung hình."
+    last_sharpness = 0.0
+    last_lighting = False
+    count = 0
+
+    for raw_image in batch:
+        try:
+            img = decode_base64_image(raw_image)
+            info = store.detect_and_embed(img)
+        except HTTPException as exc:
+            rejected += 1
+            if isinstance(exc.detail, dict):
+                last_err_code = str(exc.detail.get("code") or last_err_code)
+                last_err_msg = str(exc.detail.get("message") or last_err_msg)
+            continue
+
+        emb = info["embedding"]
+        last_sharpness = info["sharpness"]
+        last_lighting = info["lightingEnhanced"]
+
+        with store.lock:
+            items = store.pending.setdefault(label, [])
+            if len(items) in (0, 10, 25):
+                matches = store.match_embedding(emb, exclude_label=label)
+                if matches and matches[0]["sim"] >= ARCFACE_DUP_SIM:
+                    raise HTTPException(
+                        status_code=409,
+                        detail={
+                            "code": "FACE_DUPLICATE",
+                            "message": "Khuôn mặt này đã được đăng ký cho sinh viên khác.",
+                            "ownerLabel": matches[0]["label"],
+                            "bestDistance": round(1.0 - matches[0]["sim"], 4),
+                            "matchedImages": 1,
+                        },
+                    )
+            items.append(emb)
+            count = len(items)
+            accepted += 1
+            if count >= MIN_TRAIN_IMAGES:
+                break
+
+    if accepted == 0:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": last_err_code, "message": last_err_msg},
+        )
+
+    return {
+        "duplicateStatus": "CLEAR",
+        "ownerLabel": None,
+        "bestDistance": None,
+        "matchedImages": 0,
+        "imageCount": count,
+        "message": f"Đã thu thập {count}/{MIN_TRAIN_IMAGES} ảnh.",
+        "quality": {
+            "sharpness": round(last_sharpness, 2),
+            "lightingEnhanced": last_lighting,
+            "accepted": accepted,
+            "rejected": rejected,
         },
     }
 

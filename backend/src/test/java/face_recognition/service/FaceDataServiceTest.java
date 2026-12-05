@@ -139,4 +139,19 @@ class FaceDataServiceTest {
         assertEquals("FACE_NOT_FOUND", error.getCode());
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, error.getStatus());
     }
+
+    @Test
+    void collectBatchDelegatesToPythonAndReturnsProgress() {
+        Subject subject = Subject.builder().id(4L).faceLabel(12).build();
+        when(authorization.requireAccessibleSubject(4L, null)).thenReturn(subject);
+        when(python.collectFaceBatch(java.util.List.of("img1", "img2"), 12))
+                .thenReturn(new PythonFaceService.FaceCheckResult(
+                        "CLEAR", null, null, 0, 20, "Đã thu thập 20/50 ảnh.", Map.of("accepted", 2)));
+
+        var res = service.collectBatch(4L, java.util.List.of("img1", "img2"), null);
+
+        assertTrue(res.success());
+        assertEquals(20, res.imageCount());
+        verify(python).collectFaceBatch(java.util.List.of("img1", "img2"), 12);
+    }
 }

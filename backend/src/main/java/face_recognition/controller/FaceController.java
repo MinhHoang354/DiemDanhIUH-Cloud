@@ -51,6 +51,26 @@ public class FaceController {
         }
     }
 
+    @PostMapping("/collect-batch/{subjectId}")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<?> collectFaceBatch(
+            @PathVariable Long subjectId,
+            @RequestBody Map<String, Object> body,
+            Authentication authentication
+    ) {
+        try {
+            Object raw = body != null ? body.get("images") : null;
+            java.util.List<String> images = raw instanceof java.util.List<?> list
+                    ? list.stream().filter(String.class::isInstance).map(String.class::cast).toList()
+                    : java.util.List.of();
+            FaceDataService.FaceCollectResponse result = faceDataService.collectBatch(
+                    subjectId, images, authentication);
+            return ResponseEntity.ok(result);
+        } catch (FaceOperationException error) {
+            return errorResponse(error);
+        }
+    }
+
     @GetMapping("/quality/{subjectId}")
     public ResponseEntity<?> quality(@PathVariable Long subjectId, Authentication authentication) {
         try {

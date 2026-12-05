@@ -185,7 +185,15 @@ async function loadAttendanceStats() {
     async function loadMyInfo() {
         try {
             const subjectRes = await api.get('/subjects/me');
-            setMySubject(subjectRes.data);
+            const sub = subjectRes.data;
+            setMySubject(sub);
+            if (sub?.id && !sub.isTrained) {
+                try {
+                    const q = await api.get(`/face/quality/${sub.id}`);
+                    const cnt = Number(q.data?.imageCount) || 0;
+                    if (cnt > 0) setImageCount(Math.min(cnt, 50));
+                } catch {}
+            }
         } catch (err) {
             console.error('Lỗi:', err);
         }
@@ -498,8 +506,17 @@ async function loadAttendanceStats() {
     const captureRegister = useCallback(async (runId) => {
         if (captureRunIdRef.current !== runId || !captureActiveRef.current) return false;
 
-        const img = webcamRef.current?.getScreenshot();
-        if (!img) {
+        const batch = [];
+        for (let i = 0; i < 5; i += 1) {
+            if (captureRunIdRef.current !== runId || !captureActiveRef.current) return false;
+            const shot = webcamRef.current?.getScreenshot();
+            if (shot) batch.push(shot);
+            if (i < 4) {
+                await new Promise(resolve => setTimeout(resolve, 130));
+            }
+        }
+
+        if (batch.length === 0) {
             if (captureRunIdRef.current !== runId || !captureActiveRef.current) return false;
             if (!hasWarnedWebcam) {
                 setHasWarnedWebcam(true);
@@ -511,7 +528,16 @@ async function loadAttendanceStats() {
         setHasWarnedWebcam(false);
 
         try {
-            const res = await api.post(`/face/collect/${activeSubjectId}`, { image: img });
+            let res;
+            try {
+                res = await api.post(`/face/collect-batch/${activeSubjectId}`, { images: batch });
+            } catch (batchErr) {
+                if (batchErr.response?.status === 404 || batchErr.response?.status === 405) {
+                    res = await api.post(`/face/collect/${activeSubjectId}`, { image: batch[batch.length - 1] });
+                } else {
+                    throw batchErr;
+                }
+            }
 
             // Người dùng có thể đã bấm DỪNG/chuyển tab trong lúc request đang chạy.
             // Response cũ tuyệt đối không được cập nhật % hoặc kích hoạt train.
@@ -519,7 +545,8 @@ async function loadAttendanceStats() {
 
             const count = Number(res.data.imageCount) || 0;
             setImageCount(Math.min(count, 50));
-            setStatus('');
+            setStatus(count < 50 ? `Đang thu thập khuôn mặt (${count}/50 ảnh)...` : '');
+            setStatusType('info');
 
             if (count >= 50) {
                 trainingActiveRef.current = true;
@@ -588,16 +615,16 @@ async function loadAttendanceStats() {
         captureRunIdRef.current = runId;
         captureActiveRef.current = true;
         setIsCapturing(true);
-        setImageCount(0);
         setResult(null);
-        setStatus('');
+        setStatus('Giữ khuôn mặt trong khung và xoay nhẹ góc mặt để thu thập 50 ảnh...');
+        setStatusType('info');
         clearCanvas();
 
         const loop = async () => {
             while (captureRunIdRef.current === runId && captureActiveRef.current) {
                 const shouldContinue = await captureRegister(runId);
                 if (!shouldContinue || captureRunIdRef.current !== runId || !captureActiveRef.current) break;
-                await new Promise(resolve => setTimeout(resolve, 300));
+                await new Promise(resolve => setTimeout(resolve, 120));
             }
 
             if (captureRunIdRef.current === runId) {
@@ -666,6 +693,7 @@ async function loadAttendanceStats() {
                                     audio={false}
                                     playsInline
                                     screenshotFormat="image/jpeg"
+                                    screenshotQuality={0.72}
                                     videoConstraints={{ width: 480, height: 480, facingMode }}
                                     onUserMediaError={() => {
                                         setStatus('Không thể truy cập camera. Vui lòng cấp quyền camera cho ứng dụng.');

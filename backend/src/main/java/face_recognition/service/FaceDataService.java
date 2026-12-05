@@ -38,8 +38,9 @@ public class FaceDataService {
     public FaceCollectResponse collect(Long subjectId, String image, Authentication authentication) {
         return withSubjectLock(subjectId, () -> {
             Subject subject = authorizationService.requireAccessibleSubject(subjectId, authentication);
+            int label = requireFaceLabel(subject);
             try {
-                PythonFaceService.FaceCheckResult result = pythonFaceService.collectFace(image, subject.getFaceLabel());
+                PythonFaceService.FaceCheckResult result = pythonFaceService.collectFace(image, label);
                 return new FaceCollectResponse(true, result.imageCount(), result.message(), result.quality());
             } catch (PythonFaceService.PythonFaceException error) {
                 throw mapPythonError(subject, error);
@@ -47,6 +48,35 @@ public class FaceDataService {
                 throw unavailable(error);
             }
         });
+    }
+
+    public FaceCollectResponse collectBatch(Long subjectId, java.util.List<String> images, Authentication authentication) {
+        return withSubjectLock(subjectId, () -> {
+            if (images == null || images.isEmpty()) {
+                throw new FaceOperationException(
+                        "INVALID_IMAGE",
+                        "Không có ảnh hợp lệ để thu thập.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
+            Subject subject = authorizationService.requireAccessibleSubject(subjectId, authentication);
+            int label = requireFaceLabel(subject);
+            try {
+                PythonFaceService.FaceCheckResult result = pythonFaceService.collectFaceBatch(images, label);
+                return new FaceCollectResponse(true, result.imageCount(), result.message(), result.quality());
+            } catch (PythonFaceService.PythonFaceException error) {
+                throw mapPythonError(subject, error);
+            } catch (Exception error) {
+                throw unavailable(error);
+            }
+        });
+    }
+
+    private int requireFaceLabel(Subject subject) {
+        if (subject.getFaceLabel() != null) {
+            return subject.getFaceLabel();
+        }
+        return subjectService.ensureFaceLabel(subject.getId());
     }
 
     public java.util.Map<String, Object> getSubjectQuality(Long subjectId, Authentication authentication) {
@@ -66,9 +96,10 @@ public class FaceDataService {
     public FaceTrainResponse train(Long subjectId, Authentication authentication) {
         return withSubjectLock(subjectId, () -> {
             Subject subject = authorizationService.requireAccessibleSubject(subjectId, authentication);
+            int label = requireFaceLabel(subject);
             int count;
             try {
-                count = pythonFaceService.countSubjectFaces(subject.getFaceLabel());
+                count = pythonFaceService.countSubjectFaces(label);
             } catch (Exception error) {
                 throw unavailable(error);
             }
@@ -82,7 +113,7 @@ public class FaceDataService {
 
             try {
                 boolean discardOnDuplicate = !Boolean.TRUE.equals(subject.getIsTrained());
-                pythonFaceService.trainSubject(subject.getFaceLabel(), discardOnDuplicate);
+                pythonFaceService.trainSubject(label, discardOnDuplicate);
                 subjectService.markTrained(subjectId);
                 alertService.resolveByRequest(subjectId);
                 return new FaceTrainResponse(true, "Đã thu thập dữ liệu khuôn mặt thành công");

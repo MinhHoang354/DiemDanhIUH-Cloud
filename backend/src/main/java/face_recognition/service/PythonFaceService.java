@@ -107,6 +107,17 @@ public class PythonFaceService {
         ).block();
     }
 
+    public FaceCheckResult collectFaceBatch(List<String> base64Images, int subjectLabel) {
+        return withTransientRetry(
+                pythonWebClient.post().uri("/collect-batch")
+                        .header("X-Internal-Key", internalKey)
+                        .bodyValue(Map.of("images", base64Images, "subjectLabel", subjectLabel))
+                        .retrieve().onStatus(status -> status.isError(), this::toException)
+                        .bodyToMono(FaceCheckResult.class)
+                        .timeout(timeout)
+        ).block();
+    }
+
     public Map recognize(String base64Image) {
         return withTransientRetry(
                 pythonWebClient.post().uri("/recognize")

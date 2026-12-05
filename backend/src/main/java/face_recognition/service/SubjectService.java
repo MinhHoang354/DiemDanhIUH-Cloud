@@ -121,6 +121,20 @@ public class SubjectService {
         subjectRepository.save(subject);
     }
 
+    @Transactional
+    public int ensureFaceLabel(Long subjectId) {
+        Subject subject = findById(subjectId);
+        if (subject.getFaceLabel() != null) {
+            return subject.getFaceLabel();
+        }
+        Integer maxLabel = subjectRepository.findMaxFaceLabelIncludingDeleted();
+        int nextLabel = (maxLabel == null) ? 1 : maxLabel + 1;
+        subject.setFaceLabel(nextLabel);
+        subject.setFaceImagesPath("./faces_db/subject_" + nextLabel + "/");
+        subjectRepository.save(subject);
+        return nextLabel;
+    }
+
     public List<Subject> findAll() {
         return subjectRepository.findAll();
     }
@@ -287,6 +301,7 @@ public class SubjectService {
                 .email(entity.getEmail())
                 .address(entity.getAddress())
                 .notes(entity.getNotes())
+                .faceLabel(entity.getFaceLabel())
                 .isTrained(entity.getIsTrained())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
